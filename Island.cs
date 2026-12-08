@@ -162,6 +162,23 @@ public static class Island
                 wet[k] = 3; // marked, so a filled point never bridges the next one
                 surf[k] = Math.Max(h[k], (surf[p] + surf[q]) / 2);
             }
+        // Two dry points in a row between stream water: both join in.
+        int[] dxs = { 1, 0, 1, 1 }, dzs = { 0, 1, 1, -1 };
+        for (var j = 0; j < n; j++)
+            for (var i = 0; i < n; i++)
+                for (var r = 0; r < 4; r++)
+                {
+                    int dx = dxs[r], dz = dzs[r];
+                    int i0 = i - dx, j0 = j - dz, i3 = i + 2 * dx, j3 = j + 2 * dz;
+                    if (i0 < 0 || j0 < 0 || j0 >= n || i3 >= n || j3 < 0 || j3 >= n) continue;
+                    int k = j * n + i, k1 = k + dz * n + dx, p = j0 * n + i0, q = j3 * n + i3;
+                    if (wet[k] != 0 || wet[k1] != 0 || wet[p] != 2 || wet[q] != 2) continue;
+                    var mid = (surf[p] + surf[q]) / 2;
+                    if (h[k] > mid + 3 || h[k1] > mid + 3) continue;
+                    wet[k] = wet[k1] = 3;
+                    surf[k] = Math.Max(h[k], mid);
+                    surf[k1] = Math.Max(h[k1], mid);
+                }
         for (var k = 0; k < n * n; k++)
             if (wet[k] == 3) wet[k] = 2;
         // A lone point of stream water with nothing around it is a dot, not a stream: leave it dry.
