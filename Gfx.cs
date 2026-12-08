@@ -56,6 +56,27 @@ public static class Gfx
         return new Color(1, 1, 1, Mathf.Clamp01(30.5f - d) * Mathf.Clamp01(d - 25.5f));
     });
 
+    // A large disc (the round minimap's window and mask) and its rim: fine enough to stay smooth at any HUD size.
+    public static Sprite Disc => Make("disc", 512, 512, (x, y) =>
+    {
+        var d = Vector2.Distance(new Vector2(x, y), new Vector2(256, 256));
+        return new Color(1, 1, 1, Mathf.Clamp01(254.5f - d));
+    });
+
+    public static Sprite Rim(float line) => Make("rim" + line, 512, 512, (x, y) =>
+    {
+        var d = Vector2.Distance(new Vector2(x, y), new Vector2(256, 256));
+        return new Color(1, 1, 1, Mathf.Clamp01(254.5f - d) * Mathf.Clamp01(d - (254.5f - line)));
+    });
+
+    // A soft round shadow.
+    public static Sprite Glow => Make("glow", 256, 256, (x, y) =>
+    {
+        var d = Vector2.Distance(new Vector2(x, y), new Vector2(128, 128)) / 128f;
+        var a = Mathf.Clamp01((1 - d) / 0.12f);
+        return new Color(1, 1, 1, a * a * (3 - 2 * a));
+    });
+
     // The player arrow: a chevron pointing up, white with a dark edge.
     public static Sprite Arrow => Make("arrow", 64, 64, (x, y) =>
     {

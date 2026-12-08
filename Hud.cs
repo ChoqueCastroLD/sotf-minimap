@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace Minimap;
 
-// The minimap: a rounded window in the bottom-left corner with the low-poly island seen from behind and above,
+// The minimap: a round window in the bottom-left corner with the low-poly island seen from behind and above,
 // turning with the view. It comes up when it is useful (moving fast, a waypoint set, new ground found, the key
 // pressed) and slides away when you stand still.
 public static class Hud
@@ -52,13 +52,11 @@ public static class Hud
         _group = rootRt.gameObject.AddComponent<CanvasGroup>();
         _group.blocksRaycasts = _group.interactable = false;
 
-        var shadow = Gfx.Img("Shadow", rootRt, Gfx.Rounded(24), new Color(0, 0, 0, 0.35f), Size);
-        shadow.type = Image.Type.Sliced;
-        Stretch(shadow.rectTransform, -6);
-        shadow.rectTransform.anchoredPosition = new Vector2(0, -3);
+        var shadow = Gfx.Img("Shadow", rootRt, Gfx.Glow, new Color(0, 0, 0, 0.45f), Size);
+        Stretch(shadow.rectTransform, -12);
+        shadow.rectTransform.anchoredPosition = new Vector2(0, -4);
 
-        var back = Gfx.Img("Window", rootRt, Gfx.Rounded(20), new Color(0.07f, 0.08f, 0.09f, 0.92f), Size);
-        back.type = Image.Type.Sliced;
+        var back = Gfx.Img("Window", rootRt, Gfx.Disc, new Color(0.07f, 0.08f, 0.09f, 0.92f), Size);
         Stretch(back.rectTransform, 0);
         var mask = back.gameObject.AddComponent<UnityEngine.UI.Mask>();
         mask.showMaskGraphic = true;
@@ -68,7 +66,7 @@ public static class Hud
         img.raycastTarget = false;
         _img = img;
         _map = img.rectTransform;
-        Stretch(_map, Inset);
+        Stretch(_map, 0);
 
         // Markers live inside the mask, over the map.
         foreach (var i in Enumerable.Range(0, 4)) _pins.Add(Marker("Pin" + i, back.transform, Gfx.Pin, Color.white, 22));
@@ -78,8 +76,8 @@ public static class Hud
         foreach (var i in Enumerable.Range(0, 7)) _mates.Add(Marker("Mate" + i, back.transform, Gfx.Arrow, Color.white, 22));
         _arrow = Marker("Player", back.transform, Gfx.Arrow, Color.white, 30).rt;
 
-        var frame = Gfx.Img("Frame", rootRt, Gfx.Rounded(20, 2.2f), new Color(1, 1, 1, 0.22f), Size);
-        frame.type = Image.Type.Sliced;
+        // (The rim also covers the mask's hard edge.)
+        var frame = Gfx.Img("Frame", rootRt, Gfx.Rim(5), new Color(0.9f, 0.92f, 0.95f, 0.35f), Size);
         Stretch(frame.rectTransform, 0);
 
         // North: a badge riding the window's edge.
@@ -267,18 +265,20 @@ public static class Hud
         if (c.w <= 0.01f) return false;
         var half = _map.rect.size * 0.5f;
         local = new Vector2(c.x / c.w * half.x, c.y / c.w * half.y);
-        return Mathf.Abs(local.x) <= half.x && Mathf.Abs(local.y) <= half.y;
+        return local.magnitude <= half.x;
     }
 
-    // Off the map: pinned to the edge, in the direction it lies from the player.
+    // Off the map: pinned to the rim, in the direction it lies from the player.
     static Vector2 Edge(Vector2 from, Vector3 target, Vector3 player, float yaw, float pad)
     {
         var d = Quaternion.Euler(0, -yaw, 0) * (target - player);
         var dir = new Vector2(d.x, d.z).normalized;
-        var half = _map.rect.size * 0.5f - new Vector2(pad, pad);
-        var tx = dir.x != 0 ? ((dir.x > 0 ? half.x : -half.x) - from.x) / dir.x : float.MaxValue;
-        var ty = dir.y != 0 ? ((dir.y > 0 ? half.y : -half.y) - from.y) / dir.y : float.MaxValue;
-        return from + dir * Mathf.Max(0, Mathf.Min(tx, ty));
+        var r = _map.rect.width * 0.5f - pad;
+        // Where the ray from the player leaves the circle: |from + dir t| = r.
+        var b = Vector2.Dot(from, dir);
+        var c = from.sqrMagnitude - r * r;
+        var t = -b + Mathf.Sqrt(Mathf.Max(0, b * b - c));
+        return from + dir * Mathf.Max(0, t);
     }
 
     static void Markers(Vector3 p, float yaw)
@@ -288,15 +288,11 @@ public static class Hud
         _arrow.anchoredPosition = me;
         _arrow.localEulerAngles = new Vector3(0, 0, -Mathf.DeltaAngle(yaw, LocalPlayer.Transform.eulerAngles.y));
 
-        // North on the window's edge: where a point far to the north of the player would leave the map.
-        var half = _win.rect.size * 0.5f;
+        // North riding the rim, turning round it with the view.
         var nd = Quaternion.Euler(0, -yaw, 0) * Vector3.forward;
         var ndir = new Vector2(nd.x, nd.z).normalized;
-        var centre = me + _map.anchoredPosition;
-        var tx = ndir.x != 0 ? ((ndir.x > 0 ? half.x : -half.x) - centre.x) / ndir.x : float.MaxValue;
-        var ty = ndir.y != 0 ? ((ndir.y > 0 ? half.y : -half.y) - centre.y) / ndir.y : float.MaxValue;
         _north.anchorMin = _north.anchorMax = new Vector2(0.5f, 0.5f);
-        _north.anchoredPosition = centre + ndir * Mathf.Max(0, Mathf.Min(tx, ty));
+        _north.anchoredPosition = ndir * (_win.rect.width * 0.5f);
 
         // Our waypoint, with the distance.
         if (Waypoints.Has)
@@ -306,14 +302,15 @@ public static class Hud
             var inside = Project(w, out var at);
             _wp.anchoredPosition = inside ? at : Edge(me, w, p, yaw, 18);
             _wpText.text = Gfx.Distance(new Vector2(w.x - p.x, w.z - p.z).magnitude);
-            // Keep the distance plate inside the window: slid sideways near an edge, below the pin near the top.
+            // Keep the distance plate inside the circle: over the pin, under it near the top, pulled in near the rim.
             var plate = _wpText.transform.parent.GetComponent<RectTransform>();
-            var mh = _map.rect.size * 0.5f;
-            var lw = plate.sizeDelta.x * 0.5f + 6;
-            var x = _wp.anchoredPosition.x;
-            var lx = Mathf.Clamp(0, -mh.x + lw - x, mh.x - lw - x);
-            var ly = _wp.anchoredPosition.y + 46 + plate.sizeDelta.y * 0.5f > mh.y ? -40 : 46;
-            plate.anchoredPosition = new Vector2(lx, ly);
+            var r = _map.rect.width * 0.5f;
+            var lw = plate.sizeDelta.x * 0.5f + 8;
+            var wp = _wp.anchoredPosition;
+            var off = new Vector2(0, wp.y + 46 > r - 24 ? -40 : 46);
+            var spot = wp + off;
+            if (spot.magnitude > r - lw) spot = spot.normalized * (r - lw);
+            plate.anchoredPosition = spot - wp;
         }
         else _wp.gameObject.SetActive(false);
 

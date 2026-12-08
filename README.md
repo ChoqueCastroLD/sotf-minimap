@@ -1,8 +1,8 @@
 # Minimap
 
-A modern low-poly 3D minimap for Sons of the Forest. It sits in the bottom-left corner and turns with your view, and it only comes up when it helps. Open the pause menu for a full map of the island, set a waypoint and follow the route. The fog of war lifts as you explore, is saved with your world, and is shared with everyone in multiplayer.
+A modern low-poly 3D minimap for Sons of the Forest. It sits in a round window in the bottom-left corner and turns with your view, and it only comes up when it helps. Open the pause menu for a full map of the island, set a waypoint and follow the route. The fog of war lifts as you explore, is saved with your world, and is shared with everyone in multiplayer.
 
-![The minimap in the forest: low-poly trees, a lake, the route to a waypoint 1 km away](screenshots/1-forest.png)
+![The round minimap in the bottom-left corner on a sunny day](screenshots/1-minimap.png)
 
 Single player and multiplayer. Every player needs the mod. Requires [RedLoader](https://github.com/ToniMacaroni/RedLoader) 0.8.6.
 
@@ -15,11 +15,9 @@ The minimap is a small live 3D model of the ground around you, seen from above a
 - every standing tree, in its own shape and colour. Trees you cut down disappear from the map;
 - what you and your friends built, from log walls and floors to placed furniture;
 - your waypoint, with its distance and a route line to it;
-- other players' arrows and waypoints, held at the edge when they are far away.
+- other players' arrows and waypoints, held at the rim when they are far away.
 
 It zooms out as you go faster, so you can see further ahead when gliding or driving. The light follows the time of day: warm at dawn and dusk, cool and dim at night.
-
-![The minimap on a beach, the waypoint 550 m away](screenshots/2-beach.png)
 
 ### When it shows
 
@@ -34,22 +32,26 @@ It hides in the inventory, in caves and whenever the game hides its HUD. While i
 
 ## The full map
 
-Open the pause menu and the whole island appears beside the buttons, north up.
+Open the pause menu and the map fills the whole screen above the menu buttons, north up, tilted a little so the hills show.
 
 | Input | What it does |
 |---|---|
+| Drag (left or middle button) | Move the map; let go while moving and it glides |
+| Wheel | Zoom in and out around the cursor |
+| **+** / **−** buttons | Zoom in and out |
+| **◎** button | Back to where you are |
 | Click | Place your waypoint |
 | Right click | Remove your waypoint |
-| Drag | Move the map |
-| Wheel | Zoom in and out |
 
-![The full map with the whole island explored](screenshots/3-full-map.png)
+A scale bar in the corner shows the distance at the current zoom.
+
+![The full map with the island explored](screenshots/2-full-map.png)
 
 ## Fog of war
 
 Ground you have not been near is dark: only a faint trace of its relief shows through. Walking uncovers about 80 m around you, and a high place such as a cliff, a tree or a glider shows much further. What you uncover is saved with the world.
 
-![The full map early on: only a few patches explored](screenshots/4-fog.png)
+![The full map early on: only the ground around the player is explored](screenshots/3-fog.png)
 
 ## Multiplayer
 
