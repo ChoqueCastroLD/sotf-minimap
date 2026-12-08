@@ -152,10 +152,9 @@ public static class Island
         var wet = (_wet[a] > 0 ? 1 : 0) + (_wet[b] > 0 ? 1 : 0) + (_wet[d] > 0 ? 1 : 0);
         var water = wet >= 2;
         var level = water ? Math.Max(_wet[a] > 0 ? _surf[a] : -1e5f, Math.Max(_wet[b] > 0 ? _surf[b] : -1e5f, _wet[d] > 0 ? _surf[d] : -1e5f)) : 0;
-        var low = water ? Math.Min(_wet[a] > 0 ? _surf[a] : 1e5f, Math.Min(_wet[b] > 0 ? _surf[b] : 1e5f, _wet[d] > 0 ? _surf[d] : 1e5f)) : 0;
         // Streams and lake shores: each corner at its own height (on the ground, never hanging in flat steps), and the
         // water's blue fading to the bank across the triangle, so a stream reads as a soft line instead of a sawtooth.
-        var blend = (_wet[a] == 2 || _wet[b] == 2 || _wet[d] == 2) && (wet < 3 || level - low > 1.5f);
+        var blend = _wet[a] == 2 || _wet[b] == 2 || _wet[d] == 2;
         if (blend) water = false;
         var pa = blend ? V(x0, z0, a, true, Own(a)) : V(x0, z0, a, water, level);
         var pb = blend ? V(x0, z0, b, true, Own(b)) : V(x0, z0, b, water, level);
