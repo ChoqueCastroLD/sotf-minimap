@@ -21,7 +21,42 @@ public static class World
         Size = new Vector2(d.size.x, d.size.z);
         Sea = WaterUtilities.GetSeaLevel();
         Top = o.y + d.size.y;
-        SnowLine = o.y + 540;
+        SnowLine = MeasureSnow() ?? o.y + 540;
+    }
+
+    // Where the snow starts now: the game's own snow height (lower in winter), found by halving.
+    public static float? MeasureSnow()
+    {
+        try
+        {
+            var m = Sons.Atmosphere.SnowHeightManager.Instance;
+            if (!m) return null;
+            float lo = Sea, hi = Top;
+            if (m.GetSnowDepthAtHeight(hi) <= 0.02f) return Top + 100;
+            for (var i = 0; i < 14; i++)
+            {
+                var mid = (lo + hi) * 0.5f;
+                if (m.GetSnowDepthAtHeight(mid) > 0.02f) hi = mid;
+                else lo = mid;
+            }
+            return hi;
+        }
+        catch { return null; }
+    }
+
+    // Checked now and then: when the snow line moved (the seasons), the map is painted again.
+    static float _nextSnow;
+    public static void SnowTick()
+    {
+        if (Time.unscaledTime < _nextSnow) return;
+        _nextSnow = Time.unscaledTime + 30;
+        if (MeasureSnow() is not { } h || Mathf.Abs(h - SnowLine) < 12) return;
+        Core.Log($"snow line {SnowLine:F0} -> {h:F0}");
+        SnowLine = h;
+        Chunks.Clear();
+        Island.Rebuild();
+        Hud.Dirty();
+        FullMap.Dirty();
     }
 
     static float _y0;
@@ -48,9 +83,9 @@ public static class World
     public static Color Sand = new(0.86f, 0.80f, 0.60f), GrassLow = new(0.50f, 0.66f, 0.35f), GrassHigh = new(0.42f, 0.55f, 0.33f);
     public static Color Forest = new(0.36f, 0.40f, 0.25f), Rock = new(0.58f, 0.56f, 0.53f), Snow = new(0.94f, 0.95f, 0.97f);
     public static Color Conifer = new(0.17f, 0.42f, 0.27f), Broadleaf = new(0.38f, 0.60f, 0.24f);
-    public static Color Wood = new(0.66f, 0.48f, 0.30f), Built = new(0.80f, 0.70f, 0.55f);
-    public static Color Veil = new(0.16f, 0.17f, 0.19f);
-    public static float VeilAmount = 0.78f;
+    public static Color Wood = new(0.86f, 0.64f, 0.40f), Built = new(0.92f, 0.82f, 0.64f), BuildEdge = new(0.20f, 0.14f, 0.09f);
+    public static Color Veil = new(0.075f, 0.08f, 0.095f);
+    public static float VeilAmount = 0.95f;
 
     // The hot paths below (thousands of triangles a chunk) use plain float maths: in this game every call into a
     // Unity struct method (Vector3.Cross, Color.Lerp, Color.linear, Mathf.Clamp01...) crosses into native code.
@@ -64,9 +99,9 @@ public static class World
 
     public static Color Ground(float h, Vector3 n, float trees)
     {
-        if (n.y < 0.72f) return Rock;
+        if (n.y < (h > SnowLine ? 0.66f : 0.72f)) return Rock;
         if (h < Sea + 2.2f) return Sand;
-        if (h > SnowLine) return Mix(Rock, Snow, C01((h - SnowLine) / 30f) * C01((n.y - 0.72f) * 6));
+        if (h > SnowLine) return Mix(Rock, Snow, C01((h - SnowLine) / 12f) * C01((n.y - 0.66f) * 8));
         var c = Mix(GrassLow, GrassHigh, (h - Sea) / 300f);
         if (n.y < 0.82f) c = Mix(c, Rock, (0.82f - n.y) * 6);
         return Mix(c, Forest, trees);

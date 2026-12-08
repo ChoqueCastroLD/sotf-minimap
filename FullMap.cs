@@ -17,7 +17,10 @@ public static class FullMap
     public static float Strip = 0.16f;
 
     static GameObject _root;
-    static RectTransform _panel, _map, _arrow, _wp, _bar;
+    static RectTransform _panel, _map, _arrow, _wp, _bar, _marksRoot;
+    static readonly List<MarkView> _marks = new();
+    // Up to this radius the pause map draws the same detailed ground, trees and builds as the minimap.
+    public static float DetailRadius = 330;
     static RawImage _img;
     static TextMeshProUGUI _scale, _wpText, _northText;
     static Image _veil, _northImg, _northRing, _barImg;
@@ -37,7 +40,7 @@ public static class FullMap
 
     public static void Open()
     {
-        if (!Core.InGame || !LocalPlayer.Transform || Config.Off) return;
+        if (!Core.InGame || !LocalPlayer.Transform) return;
         if (!_root) Build();
         Home(true);
         _open = true;
@@ -62,6 +65,7 @@ public static class FullMap
         _root = null;
         _mates.Clear();
         _pins.Clear();
+        _marks.Clear();
         _buttons.Clear();
     }
 
@@ -103,12 +107,16 @@ public static class FullMap
         _veil.rectTransform.anchorMax = Vector2.one;
         _veil.rectTransform.offsetMin = _veil.rectTransform.offsetMax = Vector2.zero;
 
+        _marksRoot = new GameObject("Marks").AddComponent<RectTransform>();
+        _marksRoot.SetParent(_map, false);
+        _marksRoot.anchorMin = _marksRoot.anchorMax = new Vector2(0.5f, 0.5f);
+        _marksRoot.sizeDelta = Vector2.zero;
         foreach (var i in Enumerable.Range(0, 4)) _pins.Add(Marker("Pin" + i, _map, Gfx.Pin, Color.white, 26));
         _wp = Marker("Waypoint", _map, Gfx.Pin, Waypoints.MineColor, 34).rt;
         _wp.pivot = new Vector2(0.5f, 0.05f);
         _wpText = Gfx.Label("Distance", _wp, 20, new Vector2(0, 54));
-        foreach (var i in Enumerable.Range(0, 7)) _mates.Add(Marker("Mate" + i, _map, Gfx.Arrow, Color.white, 28));
-        _arrow = Marker("Player", _map, Gfx.Arrow, Color.white, 36).rt;
+        foreach (var i in Enumerable.Range(0, 7)) _mates.Add(Gfx.PlayerArrow("Mate" + i, _map, 22, Color.white));
+        _arrow = Gfx.PlayerArrow("Player", _map, 26, Gfx.GpsYellow).rt;
 
         var n = Gfx.Img("North", _panel, Gfx.Circle, new Color(0.08f, 0.09f, 0.1f, 0.95f), 38);
         n.rectTransform.anchorMin = n.rectTransform.anchorMax = new Vector2(0.5f, 1);
@@ -396,7 +404,9 @@ public static class FullMap
         var rt = Render.Target(ref _rt, Mathf.RoundToInt(w * s), Mathf.RoundToInt(h * s));
         _img.texture = rt;
         Camera();
-        Render.Draw(rt, _view, _proj, false, null);
+        var near = _radius <= DetailRadius;
+        if (near) Chunks.Want(_center.x, _center.y, _radius * 1.15f * Mathf.Sqrt(_aspect * _aspect + 1));
+        Render.Draw(rt, _view, _proj, near, null);
 
         // Scale bar: the roundest distance between 70 and 170 UI units long.
         var perUnit = _radius * 2 / Mathf.Max(1, _map.rect.height);
@@ -468,6 +478,17 @@ public static class FullMap
             img.color = Waypoints.ColorOf(id);
         }
         for (; pi < _pins.Count; pi++) _pins[pi].rt.gameObject.SetActive(false);
+
+        var mk = 0;
+        foreach (var m in Marks.All)
+        {
+            if (!m.L) continue;
+            var w = m.L.Position();
+            if (!Marks.InRange(m, w, p) || !Project(w, out var lm)) continue;
+            if (mk >= _marks.Count) _marks.Add(new MarkView(_marksRoot, 26));
+            _marks[mk++].Show(m, lm, 26);
+        }
+        for (; mk < _marks.Count; mk++) _marks[mk].Hide();
 
         var mi = 0;
         if (Core.Online && PlayerTracker.Instance)

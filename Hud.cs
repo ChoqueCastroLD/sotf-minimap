@@ -14,13 +14,21 @@ public static class Hud
     // A wide window, scaled by the size setting.
     static float W => Size * 1.3f;
     static float H => Size * 0.8f;
-    public static float Pitch = 52, Fov = 30, NearRadius = 110, FastRadius = 360, Ahead = 0.3f, Inset = 5;
+    public static float Pitch = 52, Fov = 30, NearRadius = 75, FastRadius = 260, Ahead = 0.3f, Inset = 5;
 
     static GameObject _root;
     static RectTransform _win, _map, _arrow, _north, _wp, _bubble;
     static CanvasGroup _group;
     static RawImage _img;
-    static Image _back, _veil, _frame, _northImg, _northRing, _bubbleImg;
+    static Image _back, _veil, _frame, _northImg, _northRing, _bubbleImg, _arrowInner;
+    static RectTransform _marksRoot;
+    static readonly List<MarkView> _marks = new();
+    static readonly List<Image> _mateInner = new();
+    // Off from the pause map's buttons: the GPS icons, and what players built.
+    public static bool HideIcons, HideBuilds;
+    // What stands over the player is seen through: XrayAlpha at most, fading in and out quickly.
+    public static float XrayAlpha = 0.7f, XraySpeed = 7f;
+    static float _xray, _xrayGoal;
     static TextMeshProUGUI _wpText, _northText, _bubbleText;
     static RenderTexture _rt;
     static readonly List<(RectTransform rt, Image img)> _mates = new(), _pins = new();
@@ -30,7 +38,7 @@ public static class Hud
 
     public static float Alpha;
     static bool _dirty = true;
-    static float _radius = 110, _nextRender, _nextState;
+    static float _radius = 75, _nextRender, _nextState;
     static Vector3 _lastPos;
     static float _lastYaw, _lastRadius;
     static Matrix4x4 _view, _proj, _vp;
@@ -59,11 +67,6 @@ public static class Hud
         _group = rootRt.gameObject.AddComponent<CanvasGroup>();
         _group.blocksRaycasts = _group.interactable = false;
 
-        var shadow = Gfx.Img("Shadow", rootRt, Gfx.SoftBox((int)Corner, 14), new Color(0, 0, 0, 0.4f), 10);
-        shadow.type = Image.Type.Sliced;
-        Stretch(shadow.rectTransform, -14);
-        shadow.rectTransform.anchoredPosition = new Vector2(0, -4);
-
         var back = Gfx.Img("Window", rootRt, Gfx.Rounded((int)Corner), new Color(0.07f, 0.08f, 0.09f, 0.92f), 10);
         back.type = Image.Type.Sliced;
         Stretch(back.rectTransform, 0);
@@ -82,16 +85,24 @@ public static class Hud
         _veil.type = Image.Type.Sliced;
         Stretch(_veil.rectTransform, 0);
 
-        // Markers live inside the mask, over the map.
+        // Markers live inside the mask, over the map: the GPS's marks lowest.
+        _marksRoot = new GameObject("Marks").AddComponent<RectTransform>();
+        _marksRoot.SetParent(back.transform, false);
+        _marksRoot.anchorMin = _marksRoot.anchorMax = new Vector2(0.5f, 0.5f);
+        _marksRoot.sizeDelta = Vector2.zero;
         foreach (var i in Enumerable.Range(0, 4)) _pins.Add(Marker("Pin" + i, back.transform, Gfx.Pin, Color.white, 22));
         _wp = Marker("Waypoint", back.transform, Gfx.Pin, Waypoints.MineColor, 28).rt;
         _wp.pivot = new Vector2(0.5f, 0.05f);
         _wpText = Gfx.Label("Distance", _wp, 19, new Vector2(0, 46));
-        foreach (var i in Enumerable.Range(0, 7)) _mates.Add(Marker("Mate" + i, back.transform, Gfx.Arrow, Color.white, 22));
-        _arrow = Marker("Player", back.transform, Gfx.Arrow, Color.white, 30).rt;
+        foreach (var i in Enumerable.Range(0, 7))
+        {
+            var (mrt, inner) = Gfx.PlayerArrow("Mate" + i, back.transform, 18, Color.white);
+            _mates.Add((mrt, inner));
+        }
+        (_arrow, _arrowInner) = Gfx.PlayerArrow("Player", back.transform, 22, Gfx.GpsYellow);
 
         // (The rim also covers the mask's hard edge.)
-        var frame = Gfx.Img("Frame", rootRt, Gfx.Rounded((int)Corner, 3), new Color(0.9f, 0.92f, 0.95f, 0.35f), 10);
+        var frame = Gfx.Img("Frame", rootRt, Gfx.Rounded((int)Corner, 1.5f), new Color(0.9f, 0.92f, 0.95f, 0.35f), 10);
         frame.type = Image.Type.Sliced;
         Stretch(frame.rectTransform, 0);
         _frame = frame;
@@ -132,7 +143,9 @@ public static class Hud
         if (!_root) return;
         _veil.color = Render.Veil;
         _back.color = Render.Chrome;
-        _frame.color = Render.Edge;
+        // A fine, half-clear rim: the window sits into the screen rather than on it.
+        var e = Render.Edge;
+        _frame.color = new Color(e.r, e.g, e.b, e.a * 0.45f);
         _northImg.color = Render.Chrome;
         _northRing.color = Render.Edge;
         _northText.color = Render.Ink;
@@ -170,6 +183,7 @@ public static class Hud
         _root = null;
         _mates.Clear();
         _pins.Clear();
+        _marks.Clear();
         _players.Clear();
         _playerIds.Clear();
         Alpha = 0;
@@ -263,6 +277,11 @@ public static class Hud
         var cam = LocalPlayer.MainCamTr;
         var yaw = cam ? cam.eulerAngles.y : LocalPlayer.Transform.eulerAngles.y;
         var now = Time.unscaledTime;
+        if (_xray != _xrayGoal)
+        {
+            _xray = Mathf.MoveTowards(_xray, _xrayGoal, Time.unscaledDeltaTime * XraySpeed);
+            _dirty = true;
+        }
         var moved = (p - _lastPos).sqrMagnitude > 0.09f || Mathf.Abs(Mathf.DeltaAngle(yaw, _lastYaw)) > 0.3f || Mathf.Abs(_radius - _lastRadius) > _radius * 0.005f;
         if ((moved || _dirty) && now >= _nextRender)
         {
@@ -293,7 +312,66 @@ public static class Hud
         _vp = _proj * _view;
         Chunks.Want(look.x, look.z, _radius * 1.9f * Mathf.Max(1, aspect));
         Island.Repaint(1);
-        Render.Draw(rt, _view, _proj, true, Waypoints.ShowRoute ? Waypoints.Route(Mathf.Clamp(_radius * 0.035f, 2.5f, 14)) : null);
+        _xrayGoal = Covered(p) ? 1 : 0;
+        var xray = Xray.Get(p, Mathf.Clamp(_radius * 0.075f, 4, 16), Ease(_xray) * XrayAlpha);
+        Render.Draw(rt, _view, _proj, true, Waypoints.ShowRoute ? Waypoints.Route(Mathf.Clamp(_radius * 0.035f, 2.5f, 14)) : null, xray, !HideBuilds);
+    }
+
+    // Does a tree or something built stand between the view and the player's arrow?
+    static bool Covered(Vector3 p)
+    {
+        if (!Project(p, out var me)) return false;
+        Project(p + Quaternion.Euler(0, _lastYaw, 0) * Vector3.right, out var side);
+        var perMetre = Mathf.Max(0.5f, (side - me).magnitude);
+        const float arrow = 9;
+        var eyeDist = (p - _eye).sqrMagnitude;
+        const float reach = 28;
+        for (var cz = -1; cz <= 1; cz++)
+            for (var cx = -1; cx <= 1; cx++)
+            {
+                var key = Chunks.KeyAt(p.x + cx * reach, p.z + cz * reach);
+                if (cx != 0 || cz != 0)
+                    if (key == Chunks.KeyAt(p.x, p.z)) continue;
+                if (Trees.In(key) is { } list)
+                    foreach (var i in list)
+                    {
+                        var t = Trees.Pos[i];
+                        if (Mathf.Abs(t.x - p.x) > reach || Mathf.Abs(t.z - p.z) > reach) continue;
+                        if ((t - _eye).sqrMagnitude > eyeDist + 16 || !Trees.Standing(i)) continue;
+                        var k = Trees.Kinds[Trees.KindIx[i]];
+                        var sc = Trees.Scale[i];
+                        var b = Trees.Base(i);
+                        if (b + k.H * sc < p.y + 1) continue;
+                        if (!Project(new Vector3(t.x, b + k.H * sc * k.From, t.z), out var lo) || !Project(new Vector3(t.x, b + k.H * sc, t.z), out var hi)) continue;
+                        if (SegDist(me, lo, hi) < k.R * sc * 1.1f * perMetre + arrow) return true;
+                    }
+                if (!HideBuilds && Builds.BoxesIn(key) is { } boxes)
+                    foreach (var bx in boxes)
+                    {
+                        if (bx.max.y < p.y + 0.8f) continue;
+                        var c = bx.center;
+                        if (Mathf.Abs(c.x - p.x) > reach || Mathf.Abs(c.z - p.z) > reach) continue;
+                        if ((bx.ClosestPoint(_eye) - _eye).sqrMagnitude > eyeDist) continue;
+                        Vector2 mn = new(1e9f, 1e9f), mx = new(-1e9f, -1e9f);
+                        for (var q = 0; q < 8; q++)
+                        {
+                            var w = new Vector3((q & 1) == 0 ? bx.min.x : bx.max.x, (q & 2) == 0 ? bx.min.y : bx.max.y, (q & 4) == 0 ? bx.min.z : bx.max.z);
+                            Project(w, out var s);
+                            mn = Vector2.Min(mn, s);
+                            mx = Vector2.Max(mx, s);
+                        }
+                        if (me.x > mn.x - arrow && me.x < mx.x + arrow && me.y > mn.y - arrow && me.y < mx.y + arrow) return true;
+                    }
+            }
+        return false;
+    }
+
+    static float SegDist(Vector2 p, Vector2 a, Vector2 b)
+    {
+        var ab = b - a;
+        var l = ab.sqrMagnitude;
+        var t = l < 1e-4f ? 0 : Mathf.Clamp01(Vector2.Dot(p - a, ab) / l);
+        return (a + ab * t - p).magnitude;
     }
 
     // Where a world point lands on the map (local units from its centre). False when outside the map or behind.
@@ -340,6 +418,19 @@ public static class Hud
         nat.x = Mathf.Clamp(nat.x, -nh.x + Corner, nh.x - Corner);
         nat.y = Mathf.Clamp(nat.y, -nh.y + Corner, nh.y - Corner);
         _north.anchoredPosition = nat;
+
+        // The GPS's marks, inside the window only.
+        var mk = 0;
+        if (!HideIcons)
+            foreach (var m in Marks.All)
+            {
+                if (!m.L) continue;
+                var at = m.L.Position();
+                if (!Marks.InRange(m, at, p) || !Project(at, out var lm)) continue;
+                if (mk >= _marks.Count) _marks.Add(new MarkView(_marksRoot, 20));
+                _marks[mk++].Show(m, lm, 20);
+            }
+        for (; mk < _marks.Count; mk++) _marks[mk].Hide();
 
         // Our waypoint, with the distance.
         if (Waypoints.Has)

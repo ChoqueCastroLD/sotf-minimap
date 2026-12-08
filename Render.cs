@@ -7,7 +7,8 @@ namespace Minimap;
 // or post-processing is touched. Triangles carry their own shading; the time of day is one colour multiplier.
 public static class Render
 {
-    static Material _solid, _overlay;
+    static Material _solid, _overlay, _leaf, _xray, _fix;
+    static Mesh _full;
     static CommandBuffer _cb;
     static readonly Stopwatch _sw = new();
     public static float LastMs, SumMs, MaxMs;
@@ -32,6 +33,33 @@ public static class Render
         _overlay.SetInt("_Cull", (int)CullMode.Off);
         _overlay.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
         _overlay.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+        // Leaves: blended over what is under them, still hiding what is behind.
+        _leaf = new Material(sh) { hideFlags = HideFlags.HideAndDontSave, name = "MinimapLeaves" };
+        _leaf.SetInt("_ZWrite", 1);
+        _leaf.SetInt("_ZTest", (int)CompareFunction.LessEqual);
+        _leaf.SetInt("_Cull", (int)CullMode.Off);
+        _leaf.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+        _leaf.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+        // The ground around the player laid back over whatever covers it (see-through).
+        _xray = new Material(sh) { hideFlags = HideFlags.HideAndDontSave, name = "MinimapXray" };
+        _xray.SetInt("_ZWrite", 0);
+        _xray.SetInt("_ZTest", (int)CompareFunction.Always);
+        _xray.SetInt("_Cull", (int)CullMode.Off);
+        _xray.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+        _xray.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+        // Blending leaves the texture's alpha below 1 (the panel would show through): adding black with alpha 1 fixes it.
+        _fix = new Material(sh) { hideFlags = HideFlags.HideAndDontSave, name = "MinimapAlpha" };
+        _fix.SetInt("_ZWrite", 0);
+        _fix.SetInt("_ZTest", (int)CompareFunction.Always);
+        _fix.SetInt("_Cull", (int)CullMode.Off);
+        _fix.SetInt("_SrcBlend", (int)BlendMode.One);
+        _fix.SetInt("_DstBlend", (int)BlendMode.One);
+        _fix.SetColor("_Color", new Color(0, 0, 0, 1));
+        _full = new Mesh { hideFlags = HideFlags.HideAndDontSave, name = "MinimapFull" };
+        _full.vertices = new[] { new Vector3(-1, -1, 0), new Vector3(-1, 1, 0), new Vector3(1, 1, 0), new Vector3(1, -1, 0) };
+        _full.colors32 = new[] { new Color32(255, 255, 255, 255), new Color32(255, 255, 255, 255), new Color32(255, 255, 255, 255), new Color32(255, 255, 255, 255) };
+        _full.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+        _full.bounds = new Bounds(Vector3.zero, Vector3.one * 1e5f);
         _cb = new CommandBuffer { name = "Minimap" };
         return true;
     }
@@ -56,6 +84,7 @@ public static class Render
         try { h = Sons.Environment.TimeOfDayHolder.GetTimeOfDay().ToHours(false, false); }
         catch { }
         if (Hour >= 0) h = Hour;
+        World.SnowTick();
         Color night = new(0.66f, 0.72f, 0.88f), warm = new(1f, 0.91f, 0.82f), day = Color.white;
         Color c;
         if (h < 4.5f || h >= 21) c = night;
@@ -98,13 +127,16 @@ public static class Render
     static readonly Matrix4x4 Lowered = Matrix4x4.Translate(new Vector3(0, -2.5f, 0));
 
     // One frame of the map: the island underneath, the near chunks, builds and the overlay (route), all from one view.
-    public static void Draw(RenderTexture rt, Matrix4x4 view, Matrix4x4 proj, bool near, Mesh overlay)
+    // `xray`: the ground around the player, laid over what covers them; `builds`: false hides what players built.
+    public static void Draw(RenderTexture rt, Matrix4x4 view, Matrix4x4 proj, bool near, Mesh overlay, Mesh xray = null, bool builds = true)
     {
         if (!Ready() || !rt) return;
         _sw.Restart();
         var tint = Tint.linear;
         _solid.SetColor("_Color", tint);
         _overlay.SetColor("_Color", Color.white);
+        _leaf.SetColor("_Color", tint);
+        _xray.SetColor("_Color", tint);
         var cb = _cb;
         cb.Clear();
         cb.SetRenderTarget(rt);
@@ -125,14 +157,19 @@ public static class Render
             foreach (var c in Chunks.Visible)
             {
                 if (c.Ground) cb.DrawMesh(c.Ground, Matrix4x4.identity, _solid, 0, 0);
-                if (c.Wood && c.Wood.vertexCount > 0) cb.DrawMesh(c.Wood, Matrix4x4.identity, _solid, 0, 0);
-                if (Builds.TryGet(c.Key, out var b) && b) cb.DrawMesh(b, Matrix4x4.identity, _solid, 0, 0);
+                if (builds && Builds.TryGet(c.Key, out var b) && b) cb.DrawMesh(b, Matrix4x4.identity, _solid, 0, 0);
             }
+            // Trees last: their leaves blend over the ground and builds already there.
+            foreach (var c in Chunks.Visible)
+                if (c.Wood && c.Wood.vertexCount > 0) cb.DrawMesh(c.Wood, Matrix4x4.identity, _leaf, 0, 0);
         }
-        else
+        else if (builds)
             foreach (var b in Builds.Meshes)
                 if (b) cb.DrawMesh(b, Matrix4x4.identity, _solid, 0, 0);
+        if (xray && xray.vertexCount > 0) cb.DrawMesh(xray, Matrix4x4.identity, _xray, 0, 0);
         if (overlay && overlay.vertexCount > 0) cb.DrawMesh(overlay, Matrix4x4.identity, _overlay, 0, 0);
+        cb.SetViewProjectionMatrices(Matrix4x4.identity, Matrix4x4.identity);
+        cb.DrawMesh(_full, Matrix4x4.identity, _fix, 0, 0);
         Graphics.ExecuteCommandBuffer(cb);
         LastMs = (float)_sw.Elapsed.TotalMilliseconds;
         SumMs += LastMs;
@@ -146,5 +183,84 @@ public static class Render
         _cb = null;
         if (_solid) Object.Destroy(_solid);
         if (_overlay) Object.Destroy(_overlay);
+        if (_leaf) Object.Destroy(_leaf);
+        if (_xray) Object.Destroy(_xray);
+        if (_fix) Object.Destroy(_fix);
+        if (_full) Object.Destroy(_full);
+        if (Xray.Mesh) Object.Destroy(Xray.Mesh);
+    }
+}
+
+// What covers the player on the minimap is seen through: the ground around them is laid back over it, most at the
+// middle and fading out to the rim, rebuilt only as they move.
+public static class Xray
+{
+    public static Mesh Mesh;
+    const int G = 18;
+    static Vector3 _at;
+    static float _r, _alpha = -1;
+    static Color32[] _base, _cols;
+    static float[] _w;
+
+    public static Mesh Get(Vector3 p, float r, float alpha)
+    {
+        if (alpha <= 0.004f) return null;
+        if (!Mesh || _base == null || (p - _at).sqrMagnitude > 0.16f || Mathf.Abs(r - _r) > r * 0.05f) Build(p, r);
+        if (_base == null) return null;
+        if (Mathf.Abs(alpha - _alpha) > 0.002f)
+        {
+            _alpha = alpha;
+            for (var i = 0; i < _base.Length; i++)
+            {
+                var c = _base[i];
+                c.a = (byte)(255 * _w[i] * alpha);
+                _cols[i] = c;
+            }
+            Mesh.colors32 = _cols;
+        }
+        return Mesh;
+    }
+
+    static void Build(Vector3 p, float r)
+    {
+        _at = p;
+        _r = r;
+        _alpha = -1;
+        var outer = r * 1.7f;
+        var n = (G + 1) * (G + 1);
+        var v = new Vector3[n];
+        _base = new Color32[n];
+        _cols = new Color32[n];
+        _w = new float[n];
+        for (var j = 0; j <= G; j++)
+            for (var i = 0; i <= G; i++)
+            {
+                var k = j * (G + 1) + i;
+                float x = p.x - outer + 2 * outer * i / G, z = p.z - outer + 2 * outer * j / G;
+                var d = Mathf.Sqrt((x - p.x) * (x - p.x) + (z - p.z) * (z - p.z));
+                if (Chunks.Sample(x, z, out var y, out var col))
+                {
+                    var t = World.C01((d - r) / (outer - r));
+                    _w[k] = 1 - t * t * (3 - 2 * t);
+                }
+                else { y = World.H(x, z); col = default; _w[k] = 0; }
+                v[k] = World.V(x, y, z);
+                _base[k] = col;
+            }
+        var tris = new int[G * G * 6];
+        var q = 0;
+        for (var j = 0; j < G; j++)
+            for (var i = 0; i < G; i++)
+            {
+                int a = j * (G + 1) + i, b = a + 1, c = a + G + 1, e = c + 1;
+                tris[q++] = a; tris[q++] = c; tris[q++] = e;
+                tris[q++] = a; tris[q++] = e; tris[q++] = b;
+            }
+        if (!Mesh) Mesh = new Mesh { hideFlags = HideFlags.HideAndDontSave, name = "MinimapXray" };
+        Mesh.Clear();
+        Mesh.vertices = v;
+        Mesh.colors32 = _cols;
+        Mesh.triangles = tris;
+        Mesh.RecalculateBounds();
     }
 }

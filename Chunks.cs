@@ -15,6 +15,7 @@ public static class Chunks
         public int Key, X, Z;
         public Mesh Ground, Wood;
         public Color32[] Base, Cols;
+        public Vector3[] Verts;
         public int[] TriCell;
         public bool FogDirty, TreesDirty, HasTrees;
         public float Used;
@@ -102,6 +103,7 @@ public static class Chunks
             BuildMs = (float)(_sw.Elapsed.TotalMilliseconds - t0);
             MaxBuildMs = Mathf.Max(MaxBuildMs, BuildMs);
             Hud.Dirty();
+            FullMap.Dirty();
         }
         var repaint = 0;
         foreach (var c in Visible)
@@ -111,7 +113,7 @@ public static class Chunks
             if (c.TreesDirty) { c.TreesDirty = false; BuildTrees(c); repaint++; Hud.Dirty(); }
         }
         // Forget chunks the map has not looked at for a while.
-        if (_all.Count > 160 && Time.frameCount % 60 == 0)
+        if (_all.Count > 320 && Time.frameCount % 60 == 0)
         {
             var old = _all.Values.Where(c => Time.unscaledTime - c.Used > 30).Select(c => c.Key).ToList();
             foreach (var k in old) { Free(_all[k]); _all.Remove(k); }
@@ -175,7 +177,8 @@ public static class Chunks
             }
         var m = c.Ground ? c.Ground : new Mesh { hideFlags = HideFlags.HideAndDontSave, name = "MinimapChunk" };
         m.Clear();
-        m.vertices = _v.ToArray();
+        c.Verts = _v.ToArray();
+        m.vertices = c.Verts;
         c.Base = _c.ToArray();
         c.Cols = (Color32[])c.Base.Clone();
         c.TriCell = cells.ToArray();
@@ -262,26 +265,29 @@ public static class Chunks
     }
 
     static readonly Vector3[] _ring = new Vector3[6];
+    // Leaves let a little of the ground through.
+    public static byte LeafAlpha = 205;
 
     static void Cone(Vector3 p, float h, float r, float from)
     {
         var top = World.V(p.x, p.y + h, p.z);
         var y = p.y + h * from;
-        Ring(p, y, r, 0);
+        // The fewest triangles that still read as a tree: a 4-sided pyramid (conifer), an 8-sided diamond (broadleaf).
+        Ring(p, y, r * 1.1f, 0, 4);
         var col = Vary(World.Conifer, p);
-        for (var i = 0; i < 6; i++) Face(_ring[i], _ring[(i + 1) % 6], top, col);
+        for (var i = 0; i < 4; i++) Face(_ring[i], _ring[(i + 1) % 4], top, col, null, null, null, LeafAlpha);
     }
 
     static void Crown(Vector3 p, float h, float r, float from)
     {
         var bottom = World.V(p.x, p.y + h * from, p.z);
         var top = World.V(p.x, p.y + h, p.z);
-        Ring(p, (bottom.y + top.y) * 0.5f, r, 30);
+        Ring(p, (bottom.y + top.y) * 0.5f, r, 30, 4);
         var col = Vary(World.Broadleaf, p);
-        for (var i = 0; i < 6; i++)
+        for (var i = 0; i < 4; i++)
         {
-            Face(_ring[i], _ring[(i + 1) % 6], top, col);
-            Face(_ring[(i + 1) % 6], _ring[i], bottom, col);
+            Face(_ring[i], _ring[(i + 1) % 4], top, col, null, null, null, LeafAlpha);
+            Face(_ring[(i + 1) % 4], _ring[i], bottom, col, null, null, null, LeafAlpha);
         }
     }
 
@@ -293,21 +299,22 @@ public static class Chunks
         return new Color(c.r * k, c.g * (0.9f + h * 0.2f), c.b * k);
     }
 
-    static void Ring(Vector3 p, float y, float r, float turn)
+    static void Ring(Vector3 p, float y, float r, float turn, int n)
     {
-        for (var i = 0; i < 6; i++)
+        for (var i = 0; i < n; i++)
         {
-            var a = (i * 60 + turn + p.x * 7) * (Math.PI / 180);
+            var a = (i * 360f / n + turn + p.x * 7) * (Math.PI / 180);
             _ring[i] = World.V(p.x + (float)Math.Cos(a) * r, y, p.z + (float)Math.Sin(a) * r);
         }
     }
 
-    public static void Face(Vector3 a, Vector3 b, Vector3 d, Color c, List<Vector3> v = null, List<Color32> cl = null, List<int> t = null)
+    public static void Face(Vector3 a, Vector3 b, Vector3 d, Color c, List<Vector3> v = null, List<Color32> cl = null, List<int> t = null, byte alpha = 255)
     {
         v ??= _v; cl ??= _c; t ??= _t;
         var n = World.UpNormal(a, b, d);
         if ((b.x - a.x) * (d.z - a.z) - (b.z - a.z) * (d.x - a.x) > 0) (b, d) = (d, b);
         var col = World.Lit(c, n, 0.55f);
+        col.a = alpha;
         var s = v.Count;
         v.Add(a); v.Add(b); v.Add(d);
         cl.Add(col); cl.Add(col); cl.Add(col);
@@ -315,4 +322,30 @@ public static class Chunks
     }
 
     public static int Count => _all.Count;
+
+    public static Chunk At(float x, float z) => _all.TryGetValue(KeyAt(x, z), out var c) && c.Ground && c.Verts != null ? c : null;
+
+    // The detailed ground's colour and height at a point (the flat triangle it falls in), if that chunk is built.
+    public static bool Sample(float x, float z, out float y, out Color32 col)
+    {
+        y = 0; col = default;
+        var c = At(x, z);
+        if (c == null) return false;
+        float lx = (x - c.X * Size) / Step, lz = (z - c.Z * Size) / Step;
+        int i = Math.Clamp((int)lx, 0, N - 1), j = Math.Clamp((int)lz, 0, N - 1);
+        float fx = lx - i, fz = lz - j;
+        var t = (j * N + i) * 2 + (fz >= fx ? 0 : 1);
+        if (t * 3 + 2 >= c.Verts.Length) return false;
+        Vector3 a = c.Verts[t * 3], b = c.Verts[t * 3 + 1], d = c.Verts[t * 3 + 2];
+        var det = (b.z - d.z) * (a.x - d.x) + (d.x - b.x) * (a.z - d.z);
+        if (Math.Abs(det) < 1e-5f) y = a.y;
+        else
+        {
+            var l1 = ((b.z - d.z) * (x - d.x) + (d.x - b.x) * (z - d.z)) / det;
+            var l2 = ((d.z - a.z) * (x - d.x) + (a.x - d.x) * (z - d.z)) / det;
+            y = l1 * a.y + l2 * b.y + (1 - l1 - l2) * d.y;
+        }
+        col = c.Cols[t * 3];
+        return true;
+    }
 }

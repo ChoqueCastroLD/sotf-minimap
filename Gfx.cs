@@ -202,5 +202,60 @@ public static class Gfx
         return go;
     }
 
+    // --- the game's own GPS pieces (sprites borrowed from its tracker; ours drawn in code when it is not found) ---
+
+    static Sprite _vArrow, _vCircle;
+    static float _nextLook;
+
+    static void LookVanilla()
+    {
+        if (_vArrow && _vCircle || Time.unscaledTime < _nextLook) return;
+        _nextLook = Time.unscaledTime + 10;
+        try
+        {
+            foreach (var t in Resources.FindObjectsOfTypeAll<Sons.Gameplay.GPS.GPSTrackerSystem>())
+            {
+                if (!t) continue;
+                if (!_vArrow && t._playerArrow)
+                    foreach (var img in t._playerArrow.GetComponentsInChildren<Image>(true))
+                        if (img.sprite && img.sprite.name == "Arrow") { _vArrow = img.sprite; break; }
+                if (!_vCircle && t._gpsLocatorVisual)
+                    foreach (var img in t._gpsLocatorVisual.GetComponentsInChildren<Image>(true))
+                        if (img.sprite && img.sprite.name == "Circle") { _vCircle = img.sprite; break; }
+                if (_vArrow && _vCircle) break;
+            }
+        }
+        catch (Exception e) { Core.Err(e); }
+    }
+
+    public static Sprite GpsArrow { get { LookVanilla(); return _vArrow ? _vArrow : Arrow; } }
+    public static Sprite GpsCircle { get { LookVanilla(); return _vCircle ? _vCircle : Circle; } }
+    public static bool HasGpsArrow { get { LookVanilla(); return _vArrow; } }
+
+    // The GPS player arrow: a dark arrow with a coloured one inside (yellow for you, the player colour for others).
+    public static (RectTransform rt, Image inner) PlayerArrow(string name, Transform parent, float size, Color inside)
+    {
+        var outer = Img(name, parent, GpsArrow, HasGpsArrow ? Color.black : Color.white, size);
+        var rt = outer.rectTransform;
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+        var inner = Img("Inner", rt, GpsArrow, inside, size * 0.58f);
+        inner.rectTransform.anchoredPosition = new Vector2(0, -size * 0.02f);
+        if (!HasGpsArrow) inner.gameObject.SetActive(false);
+        rt.gameObject.SetActive(false);
+        return (rt, inner);
+    }
+
+    public static readonly Color GpsYellow = new(1f, 0.961f, 0f);
+
+    public static RawImage Raw(string name, Transform parent, float size)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var r = go.AddComponent<RawImage>();
+        r.raycastTarget = false;
+        r.rectTransform.sizeDelta = new Vector2(size, size);
+        return r;
+    }
+
     public static string Distance(float m) => m >= 1000 ? (m / 1000f).ToString(m >= 10000 ? "0" : "0.0", System.Globalization.CultureInfo.InvariantCulture) + " km" : (Mathf.Round(m / 10) * 10).ToString("0") + " m";
 }
