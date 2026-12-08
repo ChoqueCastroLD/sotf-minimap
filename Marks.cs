@@ -80,6 +80,7 @@ public static class Marks
                 Sort(m, d._icon.name);
                 _all.Add(m);
             }
+            NameCaves();
         }
         catch (Exception e) { Core.Err(e); }
         Version++;
@@ -107,6 +108,37 @@ public static class Marks
         // Places stay put: known by where they are (kept between games). Vehicles move: known by their locator.
         var p = m.L.Position();
         m.Key = m.Cat == "Vehicles" ? $"V:{icon}:{m.L.GetInstanceID()}" : $"{m.Cat}:{icon}:{Mathf.RoundToInt(p.x / 4)}:{Mathf.RoundToInt(p.z / 4)}";
+    }
+
+    // Caves by the game's own names: its locators are CaveAEntranceGPS, SnowCaveBEntranceGPS, CaveDAEntranceGPS...
+    // ("Cave D" has two entrances: they are told apart by which side they are on).
+    static void NameCaves()
+    {
+        var caves = _all.Where(m => m.Cat == "Caves" && m.L).ToList();
+        var parsed = new List<(Mark m, string cave, char door)>();
+        foreach (var m in caves)
+        {
+            var n = m.L.name.Replace("EntranceGPS", "").Replace("Entrance", "").Replace("GPS", "");
+            var snow = n.StartsWith("Snow");
+            if (snow) n = n.Substring(4);
+            if (!n.StartsWith("Cave") || n.Length < 5) continue;
+            var id = n.Substring(4);
+            parsed.Add((m, (snow ? "Snow cave " : "Cave ") + id[0], id.Length > 1 ? id[1] : ' '));
+        }
+        foreach (var g in parsed.GroupBy(x => x.cave))
+        {
+            var list = g.ToList();
+            if (list.Count == 1) { list[0].m.Name = g.Key; continue; }
+            // Two or more ways in: west/east (or north/south) by where each one is.
+            var xs = list.Select(x => x.m.L.Position()).ToList();
+            var wide = xs.Max(v => v.x) - xs.Min(v => v.x) >= xs.Max(v => v.z) - xs.Min(v => v.z);
+            foreach (var x in list)
+            {
+                var v = x.m.L.Position();
+                var side = wide ? (v.x <= xs.Average(q => q.x) ? "west" : "east") : (v.z >= xs.Average(q => q.z) ? "north" : "south");
+                x.m.Name = $"{g.Key} ({side})";
+            }
+        }
     }
 
     static string Pretty(string icon)
@@ -154,11 +186,13 @@ public static class Marks
     static class Activated { static void Postfix() => _dirty = true; }
 }
 
-// One drawn GPS mark (pooled): a pin is the icon on a coloured disc with a dark rim; the rest are the bare icon.
+// One drawn GPS mark (pooled), as a round GPS badge: a pin is its icon on its coloured disc with a dark rim; the rest
+// (caves, bunkers, vehicles) sit on a dark disc with a light rim, so they read on snow as well as forest.
 public sealed class MarkView
 {
     public RectTransform Rt;
-    readonly Image _rim, _bg, _halo;
+    readonly Image _shadow, _rim, _bg, _halo;
+    static readonly Color Dark = new(0.1f, 0.11f, 0.12f, 0.94f), Light = new(0.92f, 0.93f, 0.95f, 0.9f);
     readonly RawImage _icon, _outline;
     readonly CanvasGroup _group;
     Marks.Mark _shown;
@@ -175,6 +209,8 @@ public sealed class MarkView
         _group.interactable = false;
         _halo = Gfx.Img("Halo", Rt, Gfx.Ring, Gfx.GpsYellow, size * 1.7f);
         _halo.gameObject.SetActive(false);
+        _shadow = Gfx.Img("Shadow", Rt, Gfx.Circle, new Color(0, 0, 0, 0.35f), size * 1.18f);
+        _shadow.rectTransform.anchoredPosition = new Vector2(0, -1.5f);
         _rim = Gfx.Img("Rim", Rt, Gfx.GpsCircle, Color.black, size);
         _bg = Gfx.Img("Bg", Rt, Gfx.GpsCircle, Color.white, size * 0.84f);
         _outline = Gfx.Raw("Outline", Rt, size);
@@ -189,16 +225,19 @@ public sealed class MarkView
         Rt.anchoredPosition = at;
         if (_shown == m) return;
         _shown = m;
-        _rim.gameObject.SetActive(m.Pin);
-        _bg.gameObject.SetActive(m.Pin);
-        _bg.color = m.Bg;
-        var s = m.Pin ? size * 0.66f : size;
+        _rim.color = m.Pin ? Color.black : Light;
+        _bg.color = m.Pin ? m.Bg : Dark;
+        _bg.rectTransform.sizeDelta = Vector2.one * size * (m.Pin ? 0.84f : 0.86f);
+        var s = size * (m.Pin ? 0.62f : 0.6f);
         _icon.texture = m.Icon;
-        _icon.color = m.Col;
-        _icon.rectTransform.sizeDelta = new Vector2(s, s);
-        _outline.gameObject.SetActive(m.Outline);
-        _outline.texture = m.Outline;
-        _outline.rectTransform.sizeDelta = new Vector2(s, s);
+        _icon.color = m.Pin ? m.Col : Color.white;
+        // (Centred on the badge, whatever the texture's shape.)
+        var tw = m.Icon ? m.Icon.width : 1;
+        var th = m.Icon ? m.Icon.height : 1;
+        var box = tw >= th ? new Vector2(s, s * th / tw) : new Vector2(s * tw / th, s);
+        _icon.rectTransform.anchoredPosition = Vector2.zero;
+        _icon.rectTransform.sizeDelta = box;
+        _outline.gameObject.SetActive(false);
     }
 
     // Highlighted from the list: bigger, with a pulsing ring; the others fade back while something is highlighted.

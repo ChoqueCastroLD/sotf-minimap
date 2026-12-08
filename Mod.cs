@@ -133,7 +133,7 @@ public static class Config
     public static ConfigEntry<string> ModeEntry;
     public static ConfigEntry<bool> FogEntry;
     public static ConfigEntry<float> SizeEntry;
-    public static ConfigEntry<bool> IconsEntry, BuildsEntry;
+    public static ConfigEntry<bool> IconsEntry, BuildsEntry, BarsEntry;
     // The pause map list's state (not in the settings menu).
     public static ConfigEntry<string> HiddenEntry, HiddenCatsEntry, ClosedEntry, LitEntry;
     public static KeybindConfigEntry Key;
@@ -158,6 +158,8 @@ public static class Config
         BuildsEntry = Category.CreateEntry("builds", true, "Structures", "What players built, on the minimap.");
         BuildsEntry.OnValueChanged.Subscribe((_, v) => { Hud.HideBuilds = !v; Hud.Dirty(); FullMap.Faces(); });
         ModeEntry.OnValueChanged.Subscribe((_, _) => FullMap.Faces());
+        BarsEntry = Category.CreateEntry("vitals_bars", true, "Vitals bars", "Replace the game's round vitals gauge and the GPS tracker's round map with slim bars and badges in the bottom-right corner (the Modern Minimap takes the GPS map's place).");
+        BarsEntry.OnValueChanged.Subscribe((_, v) => Bars.On = v);
         HiddenEntry = Category.CreateEntry("list_hidden", "", "Hidden", "", true, false, null);
         HiddenCatsEntry = Category.CreateEntry("list_hidden_groups", "", "Hidden groups", "", true, false, null);
         ClosedEntry = Category.CreateEntry("list_folded", "", "Folded groups", "", true, false, null);
@@ -166,6 +168,7 @@ public static class Config
         Fog.Off = !FogEntry.Value;
         Hud.HideIcons = !IconsEntry.Value;
         Hud.HideBuilds = !BuildsEntry.Value;
+        Bars.On = BarsEntry.Value;
         Legend.Load();
     }
 

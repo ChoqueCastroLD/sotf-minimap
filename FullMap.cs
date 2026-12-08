@@ -55,6 +55,27 @@ public static class FullMap
     static Matrix4x4 _view, _proj, _vp;
     static Vector2 _press, _last;
     static bool _pressed, _dragging, _middle;
+    // Orbit (right drag): which way the map faces and how steeply it looks down.
+    static float _yaw, _goalYaw, _tilt = Pitch, _goalTilt = Pitch;
+    static Vector2 _rPress, _rLast;
+    static bool _rPressed, _orbiting;
+    const float MinTilt = 32, MaxTilt = 88;
+
+    // A move on screen (right, up) as a move over the ground, for the way the map faces.
+    static Vector2 Turn(Vector2 v)
+    {
+        var r = _yaw * Mathf.Deg2Rad;
+        float c = Mathf.Cos(r), sn = Mathf.Sin(r);
+        return new Vector2(v.x * c + v.y * sn, -v.x * sn + v.y * c);
+    }
+
+    // North up and the usual tilt again.
+    static void Unturn()
+    {
+        _goalYaw = Mathf.Round(_yaw / 360) * 360;
+        _goalTilt = Pitch;
+        _dirty = true;
+    }
     static float _nextRender, _lastMove;
 
     public static void Dirty() => _dirty = true;
@@ -155,6 +176,7 @@ public static class FullMap
         _northText = nt;
         nt.text = "N";
         nt.rectTransform.sizeDelta = new Vector2(38, 38);
+        Ui.Add("north", n.rectTransform, 2, Unturn, n, "North up");
 
         // Zoom in, zoom out, back to me: a small column on the right; under them, what the minimap shows.
         Button("+", null, 0, 0, "Zoom in");
@@ -216,6 +238,7 @@ public static class FullMap
         if (!_root) return;
         _veil.color = Render.Veil;
         _northImg.color = Render.Chrome;
+        if (Ui.Get("north") is { } nh) { nh.Normal = Render.Chrome; nh.Over = Render.ChromeHover; }
         _northRing.color = Render.Edge;
         _northText.color = Render.Ink;
         foreach (var (rt, img, what) in _buttons)
@@ -359,7 +382,7 @@ public static class FullMap
         if (_hints.gameObject.activeSelf != PadMode) _hints.gameObject.SetActive(PadMode);
         if (PadMode)
             _hints.text = Editor.IsOpen ? "<b>A</b> choose    <b>B</b> done"
-                : _zone == 0 ? "<b>L</b> move    <b>LT/RT</b> zoom    <b>A</b> waypoint    <b>X</b> marker    <b>Y</b> back to you    <b>LB/RB</b> list · buttons    <b>B</b> menu"
+                : _zone == 0 ? "<b>L</b> move    <b>R</b> orbit    <b>LT/RT</b> zoom    <b>A</b> waypoint    <b>X</b> marker    <b>Y</b> back to you    <b>LB/RB</b> list · buttons    <b>B</b> menu"
                 : "<b>A</b> select    <b>LB/RB</b> map · list · buttons    <b>B</b> map";
     }
 
@@ -391,7 +414,7 @@ public static class FullMap
         var dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
         var hPx = Mathf.Max(1, _map.rect.height * Scale);
         var perPixel = _radius * 2 / hPx;
-        var squash = 1 / Mathf.Sin(Pitch * Mathf.Deg2Rad);
+        var squash = 1 / Mathf.Sin(_tilt * Mathf.Deg2Rad);
 
         if (mouse != null)
         {
@@ -426,7 +449,33 @@ public static class FullMap
                 _press = _last = pos;
                 _glide = default;
             }
-            if (over && mouse.rightButton.wasPressedThisFrame) Waypoints.Remove();
+            // Right button: a drag orbits (sideways turns, up and down tilts); a click removes the waypoint.
+            if (over && mouse.rightButton.wasPressedThisFrame)
+            {
+                _rPressed = true;
+                _orbiting = false;
+                _rPress = _rLast = pos;
+            }
+            if (_rPressed)
+            {
+                if (mouse.rightButton.isPressed)
+                {
+                    if (!_orbiting && (pos - _rPress).magnitude > 6) _orbiting = true;
+                    if (_orbiting)
+                    {
+                        var d = (pos - _rLast) / Scale;
+                        _goalYaw = _yaw = _yaw - d.x * 0.3f;
+                        _goalTilt = _tilt = Mathf.Clamp(_tilt - d.y * 0.2f, MinTilt, MaxTilt);
+                        _dirty = true;
+                    }
+                    _rLast = pos;
+                }
+                else
+                {
+                    if (!_orbiting && over) Waypoints.Remove();
+                    _rPressed = _orbiting = false;
+                }
+            }
 
             if (_pressed)
             {
@@ -437,7 +486,7 @@ public static class FullMap
                     if (_dragging)
                     {
                         var d = pos - _last;
-                        var move = new Vector2(d.x, d.y * squash) * perPixel;
+                        var move = Turn(new Vector2(d.x, d.y * squash) * perPixel);
                         _center -= move;
                         _goalCenter = _center;
                         // The speed it was moving at, for the glide when let go.
@@ -473,7 +522,7 @@ public static class FullMap
             if (pan != Vector2.zero)
             {
                 var fast = keys.leftShiftKey.isPressed ? 2.5f : 1;
-                _goalCenter += pan.normalized * (_radius * 1.1f * fast * dt);
+                _goalCenter += Turn(pan.normalized) * (_radius * 1.1f * fast * dt);
                 _glide = default;
             }
             if (keys.equalsKey.wasPressedThisFrame || keys.numpadPlusKey.wasPressedThisFrame || keys.eKey.wasPressedThisFrame) Zoom(0.7f, null);
@@ -566,13 +615,22 @@ public static class FullMap
 
         if (_zone == 0)
         {
-            var move = pad.leftStick.ReadValue() + pad.rightStick.ReadValue() + pad.dpad.ReadValue();
+            var move = pad.leftStick.ReadValue() + pad.dpad.ReadValue();
             if (move.magnitude > 0.15f)
             {
-                _goalCenter += Vector2.ClampMagnitude(move, 1) * (_radius * 1.2f * dt);
+                _goalCenter += Turn(Vector2.ClampMagnitude(move, 1)) * (_radius * 1.2f * dt);
                 _glide = default;
                 _dirty = true;
             }
+            // Right stick: orbit; pressed in: north up again.
+            var orbit = pad.rightStick.ReadValue();
+            if (orbit.magnitude > 0.15f)
+            {
+                _goalYaw = _yaw = _yaw - orbit.x * 90 * dt;
+                _goalTilt = _tilt = Mathf.Clamp(_tilt - orbit.y * 45 * dt, MinTilt, MaxTilt);
+                _dirty = true;
+            }
+            if (pad.rightStickButton.wasPressedThisFrame) Unturn();
             var zoom = pad.rightTrigger.ReadValue() - pad.leftTrigger.ReadValue();
             if (Mathf.Abs(zoom) > 0.1f)
             {
@@ -666,6 +724,13 @@ public static class FullMap
         _goalCenter.y = Hold(_goalCenter.y, min.y, World.Size.y, _goalRadius * 0.8f);
 
         var k = 1 - Mathf.Exp(-dt * 14);
+        if (Mathf.Abs(_yaw - _goalYaw) > 0.05f || Mathf.Abs(_tilt - _goalTilt) > 0.05f)
+        {
+            _yaw = Mathf.Lerp(_yaw, _goalYaw, k);
+            _tilt = Mathf.Lerp(_tilt, _goalTilt, k);
+            _dirty = true;
+        }
+        else { _yaw = _goalYaw; _tilt = _goalTilt; }
         if (Mathf.Abs(_radius - _goalRadius) > _goalRadius * 0.001f) { _radius = Mathf.Lerp(_radius, _goalRadius, k); _dirty = true; }
         else _radius = _goalRadius;
         if (_pressed) _center = _goalCenter;
@@ -681,7 +746,7 @@ public static class FullMap
 
     static void Camera()
     {
-        var rot = Quaternion.Euler(Pitch, 0, 0);
+        var rot = Quaternion.Euler(_tilt, _yaw, 0);
         var dist = _radius / Mathf.Tan(Fov * 0.5f * Mathf.Deg2Rad);
         var look = new Vector3(_center.x, World.Sea + 40, _center.y);
         var eye = look - rot * Vector3.forward * dist;
@@ -758,7 +823,8 @@ public static class FullMap
         var p = LocalPlayer.Transform.position;
         _arrow.gameObject.SetActive(Project(p, out var me));
         _arrow.anchoredPosition = me;
-        _arrow.localEulerAngles = new Vector3(0, 0, -LocalPlayer.Transform.eulerAngles.y);
+        _arrow.localEulerAngles = new Vector3(0, 0, _yaw - LocalPlayer.Transform.eulerAngles.y);
+        _northImg.rectTransform.localEulerAngles = new Vector3(0, 0, _yaw);
         var grow = 1.25f + Legend.Pulse * 0.1f;
 
         if (Waypoints.Has && Legend.Shows("W:me", "Waypoints") && Project(Waypoints.Mine, out var at))
@@ -793,6 +859,8 @@ public static class FullMap
                 if (!m.Alive || !Legend.Shows(m)) continue;
                 var w = m.Where;
                 if (!Marks.InRange(m, w, p) || !Project(w, out var lm)) continue;
+                // (Not under the list's lines: it has no backing, and an icon there reads as part of a row.)
+                if (Legend.Covers(_map.TransformPoint(lm), 14)) continue;
                 if (mk >= _marks.Count) _marks.Add(new MarkView(_marksRoot, 26));
                 var v = _marks[mk++];
                 v.Show(m, lm, 26);
@@ -812,7 +880,7 @@ public static class FullMap
                 var vis = Project(pl.transform.position, out var a);
                 rt.gameObject.SetActive(vis);
                 rt.anchoredPosition = a;
-                rt.localEulerAngles = new Vector3(0, 0, -pl.transform.eulerAngles.y);
+                rt.localEulerAngles = new Vector3(0, 0, _yaw - pl.transform.eulerAngles.y);
                 rt.localScale = Vector3.one * (Legend.Lit("P:" + id) ? grow : 1);
                 img.color = Waypoints.ColorOf(id);
             }

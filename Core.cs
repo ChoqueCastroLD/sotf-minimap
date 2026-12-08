@@ -72,6 +72,7 @@ public static class Core
             return;
         }
         if (!LocalPlayer.Transform) return;
+        Bars.Tick();
         Fog.Tick();
         Chunks.Tick();
         Builds.Tick();
@@ -102,6 +103,7 @@ public static class Core
         if (!InGame) return;
         InGame = false;
         Shift.Restore();
+        Bars.Clear();
         FullMap.Clear();
         Hud.Clear();
         Chunks.Clear();

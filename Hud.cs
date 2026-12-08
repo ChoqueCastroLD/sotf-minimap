@@ -409,12 +409,12 @@ public static class Hud
         _arrow.anchoredPosition = me;
         _arrow.localEulerAngles = new Vector3(0, 0, -Mathf.DeltaAngle(yaw, LocalPlayer.Transform.eulerAngles.y));
 
-        // North riding the frame, going round it as the view turns (kept off the rounded corners).
+        // North just inside the frame, going round it as the view turns (kept off the rounded corners).
         var nd = Quaternion.Euler(0, -yaw, 0) * Vector3.forward;
         var ndir = new Vector2(nd.x, nd.z).normalized;
         _north.anchorMin = _north.anchorMax = new Vector2(0.5f, 0.5f);
         var nh = _win.rect.size * 0.5f;
-        var nat = Exit(Vector2.zero, ndir, nh);
+        var nat = Exit(Vector2.zero, ndir, nh - new Vector2(19, 19));
         nat.x = Mathf.Clamp(nat.x, -nh.x + Corner, nh.x - Corner);
         nat.y = Mathf.Clamp(nat.y, -nh.y + Corner, nh.y - Corner);
         _north.anchoredPosition = nat;
@@ -433,7 +433,8 @@ public static class Hud
                     if (!inside)
                     {
                         if (!Legend.Lit(m.Key)) continue;
-                        lm = Edge(me, at, p, yaw, 14);
+                        // (Far enough in that the badge and its highlight ring stay whole.)
+                        lm = Edge(me, at, p, yaw, 26);
                     }
                     if (mk >= _marks.Count) _marks.Add(new MarkView(_marksRoot, 20));
                     var v = _marks[mk++];
@@ -449,7 +450,7 @@ public static class Hud
             _wp.localScale = Vector3.one * (Legend.Lit("W:me") ? grow : 1);
             var w = Waypoints.Mine;
             var inside = Project(w, out var at);
-            _wp.anchoredPosition = inside ? at : Edge(me, w, p, yaw, 18);
+            _wp.anchoredPosition = inside ? at : Edge(me, w, p, yaw, 22);
             _wpText.text = Gfx.Distance(new Vector2(w.x - p.x, w.z - p.z).magnitude);
             // Keep the distance plate inside the window: over the pin, under it near the top, pulled in at the sides.
             var plate = _wpText.transform.parent.GetComponent<RectTransform>();
@@ -475,7 +476,7 @@ public static class Hud
             rt.localScale = Vector3.one * (Legend.Lit("W:" + id) ? grow : 1);
             rt.pivot = new Vector2(0.5f, 0.05f);
             img.color = Waypoints.ColorOf(id);
-            rt.anchoredPosition = Project(w, out var at) ? at : Edge(me, w, p, yaw, 14);
+            rt.anchoredPosition = Project(w, out var at) ? at : Edge(me, w, p, yaw, 20);
         }
         for (; pi < _pins.Count; pi++) _pins[pi].rt.gameObject.SetActive(false);
 
@@ -491,7 +492,7 @@ public static class Hud
             img.color = Waypoints.ColorOf(_playerIds[i]);
             var tp = t.position;
             var inside = Project(tp, out var at);
-            rt.anchoredPosition = inside ? at : Edge(me, tp, p, yaw, 12);
+            rt.anchoredPosition = inside ? at : Edge(me, tp, p, yaw, 18);
             rt.localEulerAngles = new Vector3(0, 0, -Mathf.DeltaAngle(yaw, t.eulerAngles.y));
             rt.localScale = Vector3.one * (inside ? 1 : 0.75f) * (Legend.Lit("P:" + _playerIds[i]) ? grow : 1);
         }

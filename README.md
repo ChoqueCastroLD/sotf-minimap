@@ -34,7 +34,7 @@ It hides in the inventory, in caves and whenever the game hides its HUD. While i
 
 ## The full map
 
-Open the pause menu and the map fills the whole screen above the menu buttons, north up, tilted a little so the hills show.
+Open the pause menu and the map fills the whole screen above the menu buttons, north up, tilted a little so the hills show. Hold the right button and drag to turn and tilt it; click the **N** to go back to north up.
 
 ![The full map with the whole island explored, the list on the left and the buttons on the right](screenshots/2-full-map.png)
 
@@ -45,6 +45,7 @@ Open the pause menu and the map fills the whole screen above the menu buttons, n
 | WASD or arrow keys | Move the map (hold Shift to go faster) |
 | Space | Back to where you are |
 | Click | Place your waypoint |
+| Right drag | Orbit: turn and tilt the map |
 | Right click | Remove your waypoint |
 | Shift + click | Add a marker for the team |
 
@@ -52,7 +53,7 @@ A scale bar in the corner shows the distance at the current zoom.
 
 ### The list
 
-Down the left side, everything on the map is listed by group: **Players** (when you play online), **Companions**, **Places**, **Caves**, **Bunkers**, **Vehicles**, **Other**, and **Waypoints** last. Each line shows how far away it is. Click a name to look at it on the map.
+Down the left side, everything on the map is listed by group: **Players** (when you play online), **Companions**, **Places**, **Caves**, **Bunkers**, **Vehicles**, **Other**, and **Waypoints** last. Caves go by the game's own letters (Cave A to G, Snow cave A to C), with west/east or north/south when one cave has two entrances. Each line shows how far away it is. Click a name to look at it on the map.
 
 Each line and each group has three buttons:
 
@@ -92,6 +93,8 @@ The pause menu gets a **MAP** button next to **BACK**. Press it and the map take
 | Button | What it does |
 |---|---|
 | Left stick / D-pad | Move the map |
+| Right stick | Orbit: turn and tilt the map |
+| Right stick press | North up again |
 | LT / RT | Zoom out / in |
 | A | Place your waypoint at the centre |
 | X | Add a marker at the centre |
@@ -100,6 +103,15 @@ The pause menu gets a **MAP** button next to **BACK**. Press it and the map take
 | B | Back to the map, then to the menu |
 
 In the list and on the buttons, move with the stick and press **A**. Hints at the bottom of the screen show what each button does.
+
+## Vitals
+
+The game's round vitals gauge, and the GPS tracker's round map inside it, are replaced with a quieter set in the bottom-right corner:
+
+- three slim bars: **armour** (one plate per piece worn, fading as it wears), **health** (the healing still to come shows paler above it), and **stamina** (the part that vitality keeps out of reach is shaded from the top);
+- a column of round badges with the game's own icons: your **strength** level, then **water**, **food** and **rest**, each filling its ring. Food, water or rest gained above full turn the ring gold.
+
+When something runs low, its bar or badge pulses red. The health bar turns frosty when you are cold and greenish when you are sick. The bars hide with the rest of the game's HUD. Turn **Vitals bars** off in the settings to get the game's gauge back.
 
 ## Fog of war
 
@@ -120,6 +132,7 @@ In the mod settings menu:
 - **Fog of war:** turn it off to see the whole island from the start.
 - **Show minimap:** the key, **N** by default.
 - **Map icons** and **Structures:** what the minimap shows (also on the full map's buttons).
+- **Vitals bars:** the new vitals in the bottom-right corner (off: the game's round gauge).
 
 ## Console commands
 

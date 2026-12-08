@@ -154,6 +154,7 @@ public static class Legend
     static readonly List<(string cat, Image eye, Image lit, TextMeshProUGUI count)> _heads = new();
 
     public static RectTransform View => _view;
+    static Image _back;
 
     public static void Build(RectTransform panel)
     {
@@ -162,6 +163,14 @@ public static class Legend
         _root.anchorMin = new Vector2(0, 0);
         _root.anchorMax = new Vector2(0, 1);
         _root.pivot = new Vector2(0, 1);
+        // A soft dark plate behind the lines, as tall as the list, so it reads over sand and snow alike.
+        _back = Gfx.Img("Back", _root, Gfx.Rounded(14), new Color(0.04f, 0.05f, 0.06f, 0.5f), 10);
+        _back.type = Image.Type.Sliced;
+        _back.raycastTarget = false;
+        var brt = _back.rectTransform;
+        brt.anchorMin = brt.anchorMax = new Vector2(0, 1);
+        brt.pivot = new Vector2(0, 1);
+        brt.anchoredPosition = new Vector2(-14, 12);
         _view = new GameObject("View").AddComponent<RectTransform>();
         _view.SetParent(_root, false);
         _view.anchorMin = Vector2.zero;
@@ -180,6 +189,7 @@ public static class Legend
     public static void Clear()
     {
         _root = _view = _content = null;
+        _back = null;
         _rows.Clear();
         _items.Clear();
         _heads.Clear();
@@ -199,6 +209,16 @@ public static class Legend
 
     public static bool Over(Vector2 screen) => _view && RectTransformUtility.RectangleContainsScreenPoint(_view, screen, null)
         && RectTransformUtility.RectangleContainsScreenPoint(_content, screen, null);
+
+    // Whether a map icon centred at this point would show under the list's plate (with its own radius as `pad`).
+    public static bool Covers(Vector3 world, float pad)
+    {
+        if (!_back || !_back.isActiveAndEnabled) return false;
+        var r = _back.rectTransform;
+        var p = (Vector2)r.InverseTransformPoint(world);
+        var rect = r.rect;
+        return p.x > rect.xMin - pad && p.x < rect.xMax + pad && p.y > rect.yMin - pad && p.y < rect.yMax + pad;
+    }
 
     public static void Scroll(float by)
     {
@@ -230,6 +250,7 @@ public static class Legend
         Pulse = Mathf.Repeat(Time.unscaledTime * 1.1f, 1f);
         Follow();
         if (!open || !_root) return;
+        if (_back) _back.rectTransform.sizeDelta = new Vector2(Width + 28, Mathf.Min(_content.sizeDelta.y, _view.rect.height) + 22);
         if (Time.unscaledTime >= _nextGather)
         {
             _nextGather = Time.unscaledTime + 0.5f;

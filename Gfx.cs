@@ -348,5 +348,51 @@ public static class Gfx
         return Mathf.Abs(outer) - 0.09f;
     });
 
+    // --- the vitals bars' glyphs ---
+
+    // A heart (health), from the usual heart distance function.
+    public static Sprite Heart => Shape("heart", (x, y) =>
+    {
+        const float k = 0.62f;
+        float px = Mathf.Abs(x) * k, py = y * k + 0.56f;
+        float d;
+        if (py + px > 1) d = Len(px - 0.25f, py - 0.75f) - 0.35355f;
+        else
+        {
+            var m = 0.5f * Mathf.Max(px + py, 0);
+            d = Mathf.Sqrt(Mathf.Min((px * px) + (py - 1) * (py - 1), (px - m) * (px - m) + (py - m) * (py - m))) * Mathf.Sign(px - py);
+        }
+        return d / k;
+    }, 64);
+
+    // A lightning bolt (stamina).
+    public static Sprite Bolt => Shape("bolt", (x, y) =>
+    {
+        var a = SegD(x, y, 0.32f, 0.86f, -0.26f, 0.02f);
+        var b = SegD(x, y, -0.26f, 0.02f, 0.26f, 0.02f);
+        var c = SegD(x, y, 0.26f, 0.02f, -0.32f, -0.86f);
+        return Mathf.Min(a - 0.2f + y * 0.05f, Mathf.Min(b - 0.2f, c - 0.2f - y * 0.05f));
+    }, 64);
+
+    // A shield (armour): two arcs meeting in a point at the bottom, cut flat on top.
+    public static Sprite Shield => Shape("shield", (x, y) =>
+    {
+        var v = Mathf.Max(Len(x - 0.55f, y - 0.25f) - 1.25f, Len(x + 0.55f, y - 0.25f) - 1.25f);
+        return Mathf.Max(v, y - 0.78f);
+    }, 64);
+
+    // A crisp ring for the vitals badges (radially filled).
+    public static Sprite RingHi => Make("ringhi", 128, 128, (x, y) =>
+    {
+        var d = Vector2.Distance(new Vector2(x, y), new Vector2(64, 64));
+        return new Color(1, 1, 1, Mathf.Clamp01(62.5f - d) * Mathf.Clamp01(d - 52.5f));
+    });
+
+    public static Sprite DiscHi => Make("dischi", 128, 128, (x, y) =>
+    {
+        var d = Vector2.Distance(new Vector2(x, y), new Vector2(64, 64));
+        return new Color(1, 1, 1, Mathf.Clamp01(62.5f - d));
+    });
+
     public static string Distance(float m) => m >= 1000 ? (m / 1000f).ToString(m >= 10000 ? "0" : "0.0", System.Globalization.CultureInfo.InvariantCulture) + " km" : (Mathf.Round(m / 10) * 10).ToString("0") + " m";
 }
