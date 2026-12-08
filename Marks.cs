@@ -18,6 +18,13 @@ public static class Marks
         public bool Pin;
         public float RangeSqr;
         public string Name, Cat;
+        // Its name in the pause map's list (what is hidden or highlighted is kept by it).
+        public string Key;
+        // Our own markers have no locator: they stay where they were put.
+        public Vector3 Pos;
+        public bool Fixed;
+        public bool Alive => Fixed || L != null && L;
+        public Vector3 Where => Fixed ? Pos : L.Position();
     }
 
     static readonly List<Mark> _all = new();
@@ -85,6 +92,7 @@ public static class Marks
         {
             m.Cat = "Companions";
             m.Name = actor.TypeId.ToString() switch { "Robby" => "Kelvin", "Virginia" => "Virginia", var t => t };
+            m.Key = "C:" + m.Name;
             return;
         }
         if (string.IsNullOrEmpty(m.Name)) m.Name = Pretty(icon);
@@ -96,10 +104,27 @@ public static class Marks
             "WrenchIcon" or "MysteryIcon" or "DeadTactiLogo" or "BatteryPackIcon" or "RadioIcon" or "HeartIcon" or "CrossIcon" or "HouseIcon" => "Places",
             _ => "Other",
         };
+        // Places stay put: known by where they are (kept between games). Vehicles move: known by their locator.
+        var p = m.L.Position();
+        m.Key = m.Cat == "Vehicles" ? $"V:{icon}:{m.L.GetInstanceID()}" : $"{m.Cat}:{icon}:{Mathf.RoundToInt(p.x / 4)}:{Mathf.RoundToInt(p.z / 4)}";
     }
 
     static string Pretty(string icon)
     {
+        switch (icon)
+        {
+            case "WrenchIcon": return "Equipment";
+            case "MysteryIcon": return "Point of interest";
+            case "DeadTactiLogo": return "Fallen soldier";
+            case "BatteryPackIcon": return "Batteries";
+            case "HeartIcon": return "Health";
+            case "CrossIcon": return "First aid";
+            case "HouseIcon": return "Shelter";
+            case "HangGliderIcon": return "Glider";
+            case "GolfCartIcon": return "Golf cart";
+            case "KnightVIcon": return "Knight V";
+            case "LogsledFlagIcon": return "Log sled";
+        }
         var s = icon.Replace("MapIcon", "").Replace("Icon", "").Replace("Logo", "");
         var o = new System.Text.StringBuilder();
         for (var i = 0; i < s.Length; i++)
@@ -133,8 +158,9 @@ public static class Marks
 public sealed class MarkView
 {
     public RectTransform Rt;
-    readonly Image _rim, _bg;
+    readonly Image _rim, _bg, _halo;
     readonly RawImage _icon, _outline;
+    readonly CanvasGroup _group;
     Marks.Mark _shown;
 
     public MarkView(Transform parent, float size)
@@ -144,6 +170,11 @@ public sealed class MarkView
         Rt = go.AddComponent<RectTransform>();
         Rt.anchorMin = Rt.anchorMax = new Vector2(0.5f, 0.5f);
         Rt.sizeDelta = new Vector2(size, size);
+        _group = go.AddComponent<CanvasGroup>();
+        _group.blocksRaycasts = false;
+        _group.interactable = false;
+        _halo = Gfx.Img("Halo", Rt, Gfx.Ring, Gfx.GpsYellow, size * 1.7f);
+        _halo.gameObject.SetActive(false);
         _rim = Gfx.Img("Rim", Rt, Gfx.GpsCircle, Color.black, size);
         _bg = Gfx.Img("Bg", Rt, Gfx.GpsCircle, Color.white, size * 0.84f);
         _outline = Gfx.Raw("Outline", Rt, size);
@@ -168,6 +199,21 @@ public sealed class MarkView
         _outline.gameObject.SetActive(m.Outline);
         _outline.texture = m.Outline;
         _outline.rectTransform.sizeDelta = new Vector2(s, s);
+    }
+
+    // Highlighted from the list: bigger, with a pulsing ring; the others fade back while something is highlighted.
+    public void Look(string key)
+    {
+        var lit = Legend.Lit(key);
+        if (_halo.gameObject.activeSelf != lit) _halo.gameObject.SetActive(lit);
+        var pulse = Legend.Pulse;
+        Rt.localScale = Vector3.one * (lit ? 1.3f : 1);
+        if (lit)
+        {
+            _halo.rectTransform.localScale = Vector3.one * (0.85f + pulse * 0.35f);
+            _halo.color = new Color(Gfx.GpsYellow.r, Gfx.GpsYellow.g, Gfx.GpsYellow.b, 1 - pulse * 0.8f);
+        }
+        _group.alpha = !lit && Legend.AnyLit ? 0.4f : 1;
     }
 
     public void Hide()

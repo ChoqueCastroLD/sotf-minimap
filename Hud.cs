@@ -419,23 +419,34 @@ public static class Hud
         nat.y = Mathf.Clamp(nat.y, -nh.y + Corner, nh.y - Corner);
         _north.anchoredPosition = nat;
 
-        // The GPS's marks, inside the window only.
+        // The GPS's marks and the team's markers, inside the window (what is highlighted also rides the edge).
         var mk = 0;
+        var grow = 1.25f + Legend.Pulse * 0.1f;
         if (!HideIcons)
-            foreach (var m in Marks.All)
-            {
-                if (!m.L) continue;
-                var at = m.L.Position();
-                if (!Marks.InRange(m, at, p) || !Project(at, out var lm)) continue;
-                if (mk >= _marks.Count) _marks.Add(new MarkView(_marksRoot, 20));
-                _marks[mk++].Show(m, lm, 20);
-            }
+            for (var li = 0; li < 2; li++)
+                foreach (var m in li == 0 ? Marks.All : Places.Pins)
+                {
+                    if (!m.Alive || !Legend.Shows(m)) continue;
+                    var at = m.Where;
+                    if (!Marks.InRange(m, at, p)) continue;
+                    var inside = Project(at, out var lm);
+                    if (!inside)
+                    {
+                        if (!Legend.Lit(m.Key)) continue;
+                        lm = Edge(me, at, p, yaw, 14);
+                    }
+                    if (mk >= _marks.Count) _marks.Add(new MarkView(_marksRoot, 20));
+                    var v = _marks[mk++];
+                    v.Show(m, lm, 20);
+                    v.Look(m.Key);
+                }
         for (; mk < _marks.Count; mk++) _marks[mk].Hide();
 
         // Our waypoint, with the distance.
-        if (Waypoints.Has)
+        if (Waypoints.Has && Legend.Shows("W:me", "Waypoints"))
         {
             _wp.gameObject.SetActive(true);
+            _wp.localScale = Vector3.one * (Legend.Lit("W:me") ? grow : 1);
             var w = Waypoints.Mine;
             var inside = Project(w, out var at);
             _wp.anchoredPosition = inside ? at : Edge(me, w, p, yaw, 18);
@@ -458,8 +469,10 @@ public static class Hud
         foreach (var (id, w) in Waypoints.Others)
         {
             if (pi >= _pins.Count) break;
+            if (!Legend.Shows("W:" + id, "Waypoints")) continue;
             var (rt, img) = _pins[pi++];
             rt.gameObject.SetActive(true);
+            rt.localScale = Vector3.one * (Legend.Lit("W:" + id) ? grow : 1);
             rt.pivot = new Vector2(0.5f, 0.05f);
             img.color = Waypoints.ColorOf(id);
             rt.anchoredPosition = Project(w, out var at) ? at : Edge(me, w, p, yaw, 14);
@@ -472,7 +485,7 @@ public static class Hud
         for (var i = 0; i < _players.Count && mi < _mates.Count; i++)
         {
             var t = _players[i];
-            if (!t) continue;
+            if (!t || !Legend.Shows("P:" + _playerIds[i], "Players")) continue;
             var (rt, img) = _mates[mi++];
             rt.gameObject.SetActive(true);
             img.color = Waypoints.ColorOf(_playerIds[i]);
@@ -480,7 +493,7 @@ public static class Hud
             var inside = Project(tp, out var at);
             rt.anchoredPosition = inside ? at : Edge(me, tp, p, yaw, 12);
             rt.localEulerAngles = new Vector3(0, 0, -Mathf.DeltaAngle(yaw, t.eulerAngles.y));
-            rt.localScale = Vector3.one * (inside ? 1 : 0.75f);
+            rt.localScale = Vector3.one * (inside ? 1 : 0.75f) * (Legend.Lit("P:" + _playerIds[i]) ? grow : 1);
         }
         for (; mi < _mates.Count; mi++) _mates[mi].rt.gameObject.SetActive(false);
     }

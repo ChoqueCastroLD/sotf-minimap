@@ -1,6 +1,8 @@
 using Sons.Gui;
 using TheForest.Utils;
 using TMPro;
+using UnityEngine.Events;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -8,8 +10,9 @@ namespace Minimap;
 
 // The whole island in the pause menu, north up, filling the screen (the menu's own button strip on top). Drag (left or middle
 // button) to move, with a little glide when let go; wheel, +/- or the buttons to zoom about the cursor; WASD or the
-// arrows to pan; Space to come back to yourself. Click to place your waypoint, right click to remove it. What nobody
-// has seen yet stays under a dark veil.
+// arrows to pan; Space to come back to yourself. Click to place your waypoint, right click to remove it, Shift + click
+// to add a marker. What nobody has seen yet stays under a dark veil. The list of what is on the map runs down the left;
+// the map's own controls sit on the right. With a gamepad, the MAP button in the menu hands the map the controls.
 public static class FullMap
 {
     public static float Pitch = 62, Fov = 30, MinRadius = 90, MaxRadius = 2400;
@@ -23,11 +26,29 @@ public static class FullMap
     public static float DetailRadius = 330;
     static RawImage _img;
     static TextMeshProUGUI _scale, _wpText, _northText;
-    static Image _veil, _northImg, _northRing, _barImg;
+    static Image _veil, _northImg, _northRing, _barImg, _plate;
     static double _wheelAt = -1;
     static RenderTexture _rt;
     static readonly List<(RectTransform rt, Image img)> _mates = new(), _pins = new();
     static readonly List<(RectTransform rt, Image img, int what)> _buttons = new();
+    static readonly Dictionary<int, (Image icon, Image slash, TextMeshProUGUI label)> _faces = new();
+    static Image _cross;
+    static TextMeshProUGUI _hints;
+
+    // The pause map's layer (for the marker card).
+    public static RectTransform Layer => _panel;
+
+    // The ground in the middle of the map.
+    public static Vector3 Centre => new(_center.x, Mathf.Max(World.H(_center.x, _center.y), World.Sea), _center.y);
+
+    // Glides over a place (closer in when zoomed far out).
+    public static void LookAt(Vector3 p)
+    {
+        _goalCenter = new Vector2(p.x, p.z);
+        _glide = default;
+        if (_goalRadius > 500) _goalRadius = 500;
+        _dirty = true;
+    }
     static bool _open, _dirty;
     static Vector2 _center, _goalCenter, _glide;
     static float _radius = 700, _goalRadius = 700, _aspect = 1;
@@ -48,10 +69,14 @@ public static class FullMap
         _screen = default;
         _root.SetActive(true);
         Island.FogDirtyAll();
+        Legend.Poke();
+        Core.Safe(PauseButton);
     }
 
     public static void Close()
     {
+        PadLeave(false);
+        Editor.Close();
         _open = false;
         _pressed = _dragging = false;
         _glide = default;
@@ -67,6 +92,9 @@ public static class FullMap
         _pins.Clear();
         _marks.Clear();
         _buttons.Clear();
+        _faces.Clear();
+        Ui.Clear();
+        Legend.Clear();
     }
 
     // Back over the player (at once when the map opens, gliding there with Space).
@@ -128,19 +156,51 @@ public static class FullMap
         nt.text = "N";
         nt.rectTransform.sizeDelta = new Vector2(38, 38);
 
-        // Zoom in, zoom out, back to me: a small column on the right.
-        Button("+", 0, 0);
-        Button("−", 1, 1);
-        Button("◎", 2, 2);
+        // Zoom in, zoom out, back to me: a small column on the right; under them, what the minimap shows.
+        Button("+", null, 0, 0, "Zoom in");
+        Button("−", null, 1, 1, "Zoom out");
+        Button("◎", null, 2, 2, "Back to you");
+        Button("", Gfx.PinIcon, 3, 3, "");
+        Button("", Gfx.House, 4, 4, "");
+        Button("", Gfx.Window, 5, 5, "");
+        Faces();
 
-        // Scale bar: a round distance and the line it spans.
-        var bar = Gfx.Img("ScaleBar", _panel, Gfx.Rounded(2), new Color(1, 1, 1, 0.8f), 4);
-        bar.type = Image.Type.Sliced;
-        _bar = bar.rectTransform;
+        // The list of what is on the map, down the left.
+        Legend.Build(_panel);
+
+        // Gamepad: a cross in the middle (where A puts the waypoint) and what the buttons do.
+        _cross = Gfx.Img("Cross", _map, Gfx.Plus, new Color(1, 1, 1, 0.85f), 28);
+        _cross.rectTransform.anchorMin = _cross.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+        _cross.gameObject.SetActive(false);
+        _hints = Ui.Shaded(Gfx.Text("Hints", _panel, 18, TextAlignmentOptions.Center));
+        _hints.rectTransform.anchorMin = _hints.rectTransform.anchorMax = new Vector2(0.5f, 0);
+        _hints.rectTransform.sizeDelta = new Vector2(1400, 30);
+        _hints.gameObject.SetActive(false);
+
+        // Scale bar: a round distance and the line it spans (with a soft dark edge, so it reads over snow too).
+        _plate = Gfx.Img("ScalePlate", _panel, Gfx.Rounded(14), new Color(0, 0, 0, 0.3f), 28);
+        _plate.type = Image.Type.Sliced;
+        var prt = _plate.rectTransform;
+        prt.anchorMin = prt.anchorMax = new Vector2(1, 0);
+        prt.pivot = new Vector2(1, 0.5f);
+        _bar = new GameObject("ScaleBar").AddComponent<RectTransform>();
+        _bar.SetParent(_panel, false);
         _bar.anchorMin = _bar.anchorMax = new Vector2(1, 0);
         _bar.pivot = new Vector2(1, 0.5f);
         _bar.anchoredPosition = new Vector2(-30, 0);
-        _scale = Gfx.Text("Scale", _panel, 18, TextAlignmentOptions.Right);
+        _bar.sizeDelta = new Vector2(100, 4);
+        var edge = Gfx.Img("Shade", _bar, Gfx.Rounded(2), new Color(0, 0, 0, 0.5f), 4);
+        edge.type = Image.Type.Sliced;
+        edge.rectTransform.anchorMin = Vector2.zero;
+        edge.rectTransform.anchorMax = Vector2.one;
+        edge.rectTransform.offsetMin = new Vector2(-1.5f, -2.5f);
+        edge.rectTransform.offsetMax = new Vector2(1.5f, 0.5f);
+        var bar = Gfx.Img("Line", _bar, Gfx.Rounded(2), new Color(1, 1, 1, 0.8f), 4);
+        bar.type = Image.Type.Sliced;
+        bar.rectTransform.anchorMin = Vector2.zero;
+        bar.rectTransform.anchorMax = Vector2.one;
+        bar.rectTransform.offsetMin = bar.rectTransform.offsetMax = Vector2.zero;
+        _scale = Ui.Shaded(Gfx.Text("Scale", _panel, 18, TextAlignmentOptions.Right));
         _scale.rectTransform.anchorMin = _scale.rectTransform.anchorMax = new Vector2(1, 0);
         _scale.rectTransform.pivot = new Vector2(1, 0.5f);
         _scale.color = new Color(1, 1, 1, 0.8f);
@@ -158,17 +218,19 @@ public static class FullMap
         _northImg.color = Render.Chrome;
         _northRing.color = Render.Edge;
         _northText.color = Render.Ink;
-        foreach (var (rt, img, _) in _buttons)
+        foreach (var (rt, img, what) in _buttons)
         {
+            if (Ui.Get("btn" + what) is { } h) { h.Normal = Render.Chrome; h.Over = Render.ChromeHover; }
             img.color = Render.Chrome;
             rt.Find("Edge").GetComponent<Image>().color = Render.Edge;
             rt.Find("Label").GetComponent<TextMeshProUGUI>().color = Render.Ink;
         }
+        Faces();
         _barImg.color = Render.OverMap;
         _scale.color = Render.OverMap;
     }
 
-    static void Button(string label, int row, int what)
+    static void Button(string label, Sprite icon, int row, int what, string tip)
     {
         var b = Gfx.Img("Button" + what, _panel, Gfx.Rounded(10), new Color(0.08f, 0.09f, 0.1f, 0.9f), 44);
         b.type = Image.Type.Sliced;
@@ -176,14 +238,68 @@ public static class FullMap
         rt.sizeDelta = new Vector2(44, 44);
         rt.anchorMin = rt.anchorMax = new Vector2(1, 0.5f);
         rt.pivot = new Vector2(1, 0.5f);
-        rt.anchoredPosition = new Vector2(-30, 54 - row * 54);
+        // (A gap between the map's own controls and the minimap's.)
+        rt.anchoredPosition = new Vector2(-30, 54 - row * 54 - (row >= 3 ? 22 : 0));
         var edge = Gfx.Img("Edge", rt, Gfx.Rounded(10, 1.6f), new Color(1, 1, 1, 0.25f), 44);
         edge.type = Image.Type.Sliced;
         edge.rectTransform.sizeDelta = new Vector2(44, 44);
-        var t = Gfx.Text("Label", rt, 26, TextAlignmentOptions.Center);
+        var t = Gfx.Text("Label", rt, icon ? 11 : 26, TextAlignmentOptions.Center);
         t.text = label;
         t.rectTransform.sizeDelta = new Vector2(44, 44);
+        if (icon)
+        {
+            t.fontStyle = FontStyles.Bold;
+            t.characterSpacing = 4;
+            var i = Gfx.Img("Icon", rt, icon, Color.white, 22);
+            var slash = Gfx.Img("Slash", rt, Gfx.Slash, Color.white, 26);
+            slash.gameObject.SetActive(false);
+            _faces[what] = (i, slash, t);
+        }
         _buttons.Add((rt, b, what));
+        var h = Ui.Add("btn" + what, rt, 2, () => Press(what), b, tip);
+        h.Normal = new Color(0.08f, 0.09f, 0.1f, 0.9f);
+        h.Over = new Color(0.16f, 0.17f, 0.19f, 0.95f);
+    }
+
+    static void Press(int what)
+    {
+        switch (what)
+        {
+            case 0: Zoom(0.6f, null); break;
+            case 1: Zoom(1 / 0.6f, null); break;
+            case 2: Home(false); break;
+            case 3: Config.SetIcons(Hud.HideIcons); break;
+            case 4: Config.SetBuilds(Hud.HideBuilds); break;
+            case 5: Config.NextMode(); break;
+        }
+        Faces();
+    }
+
+    // The minimap's buttons show what it is set to: struck through when switched off, and the visibility by name.
+    public static void Faces()
+    {
+        if (!_root) return;
+        var ink = Render.Ink;
+        void Face(int what, bool off, string tip, string label = null)
+        {
+            if (!_faces.TryGetValue(what, out var f)) return;
+            f.icon.color = new Color(ink.r, ink.g, ink.b, off ? 0.4f : 1);
+            f.slash.color = ink;
+            f.slash.gameObject.SetActive(off && label == null);
+            if (label != null)
+            {
+                f.label.text = label;
+                f.label.color = ink;
+                f.icon.rectTransform.anchoredPosition = new Vector2(0, 6);
+                f.icon.rectTransform.sizeDelta = new Vector2(20, 20);
+                f.label.rectTransform.anchoredPosition = new Vector2(0, -13);
+            }
+            if (Ui.Get("btn" + what) is { } h) h.Tip = tip;
+        }
+        Face(3, Hud.HideIcons, Hud.HideIcons ? "Minimap icons: hidden" : "Minimap icons: shown");
+        Face(4, Hud.HideBuilds, Hud.HideBuilds ? "Minimap structures: hidden" : "Minimap structures: shown");
+        var mode = Config.Off ? "OFF" : Config.Always ? "ON" : "AUTO";
+        Face(5, Config.Off, "Minimap: " + (Config.Off ? "always off" : Config.Always ? "always on" : "when useful"), mode);
     }
 
     static (RectTransform rt, Image img) Marker(string name, Transform parent, Sprite s, Color c, float size)
@@ -203,6 +319,7 @@ public static class FullMap
 
     public static void Tick()
     {
+        Legend.Tick(_open && _root && _root.activeSelf);
         if (!_open || !_root) return;
         var hide = SubMenu();
         if (_root.activeSelf == hide) _root.SetActive(!hide);
@@ -210,7 +327,9 @@ public static class FullMap
         Layout();
         Render.UpdateTint();
         if (Island.Repaint(6)) _dirty = true;
+        Editor.Tick();
         Input();
+        Pad();
         Ease();
         if (_dirty && Time.unscaledTime >= _nextRender)
         {
@@ -219,6 +338,29 @@ public static class FullMap
             Draw();
         }
         Markers();
+        Chrome();
+    }
+
+    static Hot _paintedHover, _paintedFocus;
+
+    // Hover colours, the gamepad's frame, a button's name.
+    static void Chrome()
+    {
+        if (_paintedHover != Ui.Hover || _paintedFocus != Ui.Focus)
+        {
+            _paintedHover = Ui.Hover;
+            _paintedFocus = Ui.Focus;
+            Ui.Paint();
+        }
+        Ui.Frame(_panel);
+        Ui.Tip(_panel, PadMode && Ui.Focus != null ? Ui.Focus : Ui.Hover);
+        var cross = PadMode && _zone == 0 && !Editor.IsOpen;
+        if (_cross.gameObject.activeSelf != cross) _cross.gameObject.SetActive(cross);
+        if (_hints.gameObject.activeSelf != PadMode) _hints.gameObject.SetActive(PadMode);
+        if (PadMode)
+            _hints.text = Editor.IsOpen ? "<b>A</b> choose    <b>B</b> done"
+                : _zone == 0 ? "<b>L</b> move    <b>LT/RT</b> zoom    <b>A</b> waypoint    <b>X</b> marker    <b>Y</b> back to you    <b>LB/RB</b> list · buttons    <b>B</b> menu"
+                : "<b>A</b> select    <b>LB/RB</b> map · list · buttons    <b>B</b> map";
     }
 
     static Vector2 _screen;
@@ -233,6 +375,8 @@ public static class FullMap
         var h = scr.y / scale;
         // Scale over the button strip, bottom right.
         var y = h * Strip + 18;
+        Legend.Layout(84, h * Strip + 24);
+        _hints.rectTransform.anchoredPosition = new Vector2(0, h * Strip + 22);
         _bar.anchoredPosition = new Vector2(-30, y);
         _scale.rectTransform.anchoredPosition = new Vector2(_scale.rectTransform.anchoredPosition.x, y);
         _dirty = true;
@@ -252,31 +396,28 @@ public static class FullMap
         if (mouse != null)
         {
             var pos = mouse.position.ReadValue();
-            // (Not over the menu's button strip.)
-            var over = RectTransformUtility.RectangleContainsScreenPoint(_map, pos, null) && pos.y > Screen.height * Strip;
-            var button = -1;
-            foreach (var (rt, img, what) in _buttons)
-            {
-                var on = RectTransformUtility.RectangleContainsScreenPoint(rt, pos, null);
-                img.color = on ? Render.ChromeHover : Render.Chrome;
-                if (on) button = what;
-            }
-            if (button >= 0) over = false;
+            var editor = Editor.IsOpen;
+            var hot = Ui.At(pos, editor);
+            Ui.Hover = hot;
+            var list = !editor && Legend.Over(pos);
+            // (Not over the menu's button strip, the list or a button.)
+            var over = !editor && hot == null && !list && RectTransformUtility.RectangleContainsScreenPoint(_map, pos, null) && pos.y > Screen.height * Strip;
 
             // One step per wheel event (the value can stay set over frames without new input while paused).
             var wheel = mouse.scroll.ReadValue().y;
             if (Mathf.Abs(wheel) > 0.01f && mouse.lastUpdateTime != _wheelAt)
             {
                 _wheelAt = mouse.lastUpdateTime;
-                if (over) Zoom(wheel > 0 ? 0.8f : 1.25f, pos);
+                if (list) Legend.Scroll(wheel > 0 ? -66 : 66);
+                else if (over) Zoom(wheel > 0 ? 0.8f : 1.25f, pos);
             }
 
-            if (mouse.leftButton.wasPressedThisFrame && button >= 0)
+            if (mouse.leftButton.wasPressedThisFrame && hot != null)
             {
-                if (button == 0) Zoom(0.6f, null);
-                else if (button == 1) Zoom(1 / 0.6f, null);
-                else Home(false);
+                if (PadMode && hot.Zone != 3) PadLeave(true);
+                hot.Click?.Invoke();
             }
+            else if (mouse.leftButton.wasPressedThisFrame && editor && !Editor.Contains(pos)) Editor.Close();
             else if (over && (mouse.leftButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame))
             {
                 _pressed = true;
@@ -308,7 +449,12 @@ public static class FullMap
                 }
                 else
                 {
-                    if (!_dragging && over && Ground(pos) is { } hit) Waypoints.Set(hit);
+                    if (!_dragging && over && Ground(pos) is { } hit)
+                    {
+                        // Shift + click: a marker for the team; a click: our waypoint.
+                        if (keys != null && keys.shiftKey.isPressed) Editor.Open(Places.Add(hit));
+                        else Waypoints.Set(hit);
+                    }
                     // Held still before letting go: no glide.
                     if (Time.unscaledTime - _lastMove > 0.08f) _glide = default;
                     _pressed = _dragging = false;
@@ -316,6 +462,7 @@ public static class FullMap
             }
         }
 
+        if (Editor.Typing) return;
         if (keys != null)
         {
             var pan = Vector2.zero;
@@ -333,6 +480,158 @@ public static class FullMap
             if (keys.minusKey.wasPressedThisFrame || keys.numpadMinusKey.wasPressedThisFrame || keys.qKey.wasPressedThisFrame) Zoom(1 / 0.7f, null);
             if (keys.spaceKey.wasPressedThisFrame || keys.cKey.wasPressedThisFrame) Home(false);
         }
+    }
+
+    // --- the gamepad: the MAP button hands the map the controls ---
+
+    public static bool PadMode;
+    static int _swallow = -10;
+
+    // The menu's own Back (gamepad B, Escape): kept for the map while the gamepad is on it, or closes the marker card.
+    [HarmonyLib.HarmonyPatch(typeof(PauseMenu), nameof(PauseMenu.OnBack))]
+    static class Back
+    {
+        static bool Prefix()
+        {
+            if (!_open) return true;
+            if (Editor.IsOpen) { Editor.Close(); _swallow = Time.frameCount; return false; }
+            return !PadMode && Time.frameCount - _swallow > 2;
+        }
+    }
+    // 0: the map, 1: the list, 2: the buttons.
+    static int _zone;
+    static bool _navWas;
+    static GameObject _mapButton;
+
+    public static void PadEnter()
+    {
+        if (!_open || PadMode) return;
+        PadMode = true;
+        _zone = 0;
+        Ui.Focus = null;
+        var es = EventSystem.current;
+        if (es)
+        {
+            _navWas = es.sendNavigationEvents;
+            es.sendNavigationEvents = false;
+            es.SetSelectedGameObject(null);
+        }
+        Home(false);
+    }
+
+    // Back to the menu (its MAP button selected again when it was a gamepad that left).
+    public static void PadLeave(bool keepMouse)
+    {
+        if (!PadMode) return;
+        PadMode = false;
+        Ui.Focus = null;
+        var es = EventSystem.current;
+        if (es)
+        {
+            es.sendNavigationEvents = _navWas || !keepMouse;
+            if (!keepMouse && _mapButton) es.SetSelectedGameObject(_mapButton);
+        }
+    }
+
+    static void Zone(int z)
+    {
+        _zone = (z + 3) % 3;
+        Ui.Focus = _zone == 0 ? null : Ui.First(_zone);
+        if (_zone != 0 && Ui.Focus == null) _zone = 0;
+        Legend.Reveal(Ui.Focus);
+    }
+
+    static void Pad()
+    {
+        var pad = Gamepad.current;
+        if (!PadMode || pad == null) return;
+        var dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+        var a = pad.buttonSouth.wasPressedThisFrame;
+        var b = pad.buttonEast.wasPressedThisFrame;
+        if (b) _swallow = Time.frameCount;
+
+        if (Editor.IsOpen)
+        {
+            if (Ui.Focus == null || Ui.Focus.Zone != 3) Ui.Focus = Ui.First(3);
+            var step = Ui.NavStep(pad);
+            if (step != Vector2.zero) Ui.Focus = Ui.Step(Ui.Focus, step, 3);
+            if (a) Ui.Focus?.Click?.Invoke();
+            else if (b) Editor.Close();
+            if (!Editor.IsOpen) Zone(_zone);
+            return;
+        }
+
+        if (pad.rightShoulder.wasPressedThisFrame) { Zone(_zone + 1); return; }
+        if (pad.leftShoulder.wasPressedThisFrame) { Zone(_zone - 1); return; }
+
+        if (_zone == 0)
+        {
+            var move = pad.leftStick.ReadValue() + pad.rightStick.ReadValue() + pad.dpad.ReadValue();
+            if (move.magnitude > 0.15f)
+            {
+                _goalCenter += Vector2.ClampMagnitude(move, 1) * (_radius * 1.2f * dt);
+                _glide = default;
+                _dirty = true;
+            }
+            var zoom = pad.rightTrigger.ReadValue() - pad.leftTrigger.ReadValue();
+            if (Mathf.Abs(zoom) > 0.1f)
+            {
+                _goalRadius = Mathf.Clamp(_goalRadius * Mathf.Exp(-zoom * dt * 1.8f), MinRadius, MaxRadius);
+                _dirty = true;
+            }
+            if (a) Waypoints.Set(Centre);
+            if (pad.buttonWest.wasPressedThisFrame) Editor.Open(Places.Add(Centre));
+            if (pad.buttonNorth.wasPressedThisFrame) Home(false);
+            if (b) PadLeave(false);
+            return;
+        }
+
+        var nav = Ui.NavStep(pad);
+        if (nav != Vector2.zero)
+        {
+            Ui.Focus = Ui.Step(Ui.Focus, nav, _zone);
+            Legend.Reveal(Ui.Focus);
+        }
+        if (Ui.Focus == null || !Ui.Focus.Rt) Ui.Focus = Ui.First(_zone);
+        if (a && Ui.Focus != null)
+        {
+            var id = Ui.Focus.Id;
+            Ui.Focus.Click?.Invoke();
+            // (The list may have been rebuilt: keep the frame on the same thing.)
+            Legend.Tick(true);
+            if (Ui.Get(id) is { } again) Ui.Focus = again;
+        }
+        if (b) Zone(0);
+    }
+
+    // The MAP button in the pause menu, next to BACK: a copy of the menu's own button.
+    static void PauseButton()
+    {
+        if (_mapButton) return;
+        var pm = PauseMenu._instance;
+        if (!pm) return;
+        Transform back = null;
+        foreach (var t in pm.GetComponentsInChildren<Transform>(true))
+            if (t.name == "BackButton") { back = t; break; }
+        if (!back) return;
+        var row = back.parent;
+        var src = row.Find("MODS") ?? back;
+        var go = Object.Instantiate(src.gameObject, row, false);
+        go.name = "MinimapMapButton";
+        go.transform.SetSiblingIndex(back.GetSiblingIndex() + 1);
+        foreach (var c in go.GetComponentsInChildren<Component>(true))
+            if (c && c.GetIl2CppType().Name.Contains("Locali")) Object.DestroyImmediate(c);
+        foreach (var t in go.GetComponentsInChildren<TMP_Text>(true)) t.text = "MAP";
+        var hint = go.transform.Find("ContentPanel/ButtonPanel");
+        if (hint) hint.gameObject.SetActive(false);
+        var button = go.GetComponent<UnityEngine.UI.Button>();
+        if (button)
+        {
+            button.onClick = new UnityEngine.UI.Button.ButtonClickedEvent();
+            button.onClick.AddListener((UnityAction)(() => Core.Safe(PadEnter)));
+        }
+        go.SetActive(true);
+        _mapButton = go;
     }
 
     // Zoom by a factor about a screen point (the ground under it stays under it) or about the middle.
@@ -415,6 +714,9 @@ public static class FullMap
         _bar.sizeDelta = new Vector2(Mathf.Max(20, step / perUnit), 4);
         _scale.text = Gfx.Distance(step);
         _scale.rectTransform.anchoredPosition = new Vector2(-42 - _bar.sizeDelta.x, _bar.anchoredPosition.y);
+        var prt = _plate.rectTransform;
+        prt.anchoredPosition = new Vector2(-16, _bar.anchoredPosition.y);
+        prt.sizeDelta = new Vector2(_bar.sizeDelta.x + 26 + 14 + _scale.preferredWidth + 14, 30);
     }
 
     // The ground under a screen point: a ray from the map's view, marched over the terrain.
@@ -457,11 +759,13 @@ public static class FullMap
         _arrow.gameObject.SetActive(Project(p, out var me));
         _arrow.anchoredPosition = me;
         _arrow.localEulerAngles = new Vector3(0, 0, -LocalPlayer.Transform.eulerAngles.y);
+        var grow = 1.25f + Legend.Pulse * 0.1f;
 
-        if (Waypoints.Has && Project(Waypoints.Mine, out var at))
+        if (Waypoints.Has && Legend.Shows("W:me", "Waypoints") && Project(Waypoints.Mine, out var at))
         {
             _wp.gameObject.SetActive(true);
             _wp.anchoredPosition = at;
+            _wp.localScale = Vector3.one * (Legend.Lit("W:me") ? grow : 1);
             _wpText.text = Gfx.Distance(new Vector2(Waypoints.Mine.x - p.x, Waypoints.Mine.z - p.z).magnitude);
         }
         else _wp.gameObject.SetActive(false);
@@ -470,24 +774,30 @@ public static class FullMap
         foreach (var (id, w) in Waypoints.Others)
         {
             if (pi >= _pins.Count) break;
+            var key = "W:" + id;
+            if (!Legend.Shows(key, "Waypoints")) continue;
             var (rt, img) = _pins[pi++];
             var vis = Project(w, out var a);
             rt.gameObject.SetActive(vis);
             rt.pivot = new Vector2(0.5f, 0.05f);
             rt.anchoredPosition = a;
+            rt.localScale = Vector3.one * (Legend.Lit(key) ? grow : 1);
             img.color = Waypoints.ColorOf(id);
         }
         for (; pi < _pins.Count; pi++) _pins[pi].rt.gameObject.SetActive(false);
 
         var mk = 0;
-        foreach (var m in Marks.All)
-        {
-            if (!m.L) continue;
-            var w = m.L.Position();
-            if (!Marks.InRange(m, w, p) || !Project(w, out var lm)) continue;
-            if (mk >= _marks.Count) _marks.Add(new MarkView(_marksRoot, 26));
-            _marks[mk++].Show(m, lm, 26);
-        }
+        for (var li = 0; li < 2; li++)
+            foreach (var m in li == 0 ? Marks.All : Places.Pins)
+            {
+                if (!m.Alive || !Legend.Shows(m)) continue;
+                var w = m.Where;
+                if (!Marks.InRange(m, w, p) || !Project(w, out var lm)) continue;
+                if (mk >= _marks.Count) _marks.Add(new MarkView(_marksRoot, 26));
+                var v = _marks[mk++];
+                v.Show(m, lm, 26);
+                v.Look(m.Key);
+            }
         for (; mk < _marks.Count; mk++) _marks[mk].Hide();
 
         var mi = 0;
@@ -497,12 +807,13 @@ public static class FullMap
                 if (mi >= _mates.Count) break;
                 if (!pl || pl.transform == LocalPlayer.Transform) continue;
                 var id = Core.IdOf(pl.gameObject);
-                if (id == 0 || id == Core.Me) continue;
+                if (id == 0 || id == Core.Me || !Legend.Shows("P:" + id, "Players")) continue;
                 var (rt, img) = _mates[mi++];
                 var vis = Project(pl.transform.position, out var a);
                 rt.gameObject.SetActive(vis);
                 rt.anchoredPosition = a;
                 rt.localEulerAngles = new Vector3(0, 0, -pl.transform.eulerAngles.y);
+                rt.localScale = Vector3.one * (Legend.Lit("P:" + id) ? grow : 1);
                 img.color = Waypoints.ColorOf(id);
             }
         for (; mi < _mates.Count; mi++) _mates[mi].rt.gameObject.SetActive(false);

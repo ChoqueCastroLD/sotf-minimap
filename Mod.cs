@@ -90,6 +90,8 @@ public class MapData
     public int Version = 1;
     public int BW, BH;
     public string Fog;
+    // The team's markers (Places.Save).
+    public string Places;
 }
 
 static class Store
@@ -103,6 +105,7 @@ static class Store
         d.BW = Fog.BW;
         d.BH = Fog.BH;
         d.Fog = Fog.Save();
+        d.Places = Places.Save();
         return d;
     }
 
@@ -120,6 +123,7 @@ static class Store
         _pending = null;
         if (d == null || Core.Client) return;
         Fog.Load(d.Fog, d.BW, d.BH);
+        Places.Load(d.Places);
     }
 }
 
@@ -129,7 +133,11 @@ public static class Config
     public static ConfigEntry<string> ModeEntry;
     public static ConfigEntry<bool> FogEntry;
     public static ConfigEntry<float> SizeEntry;
+    public static ConfigEntry<bool> IconsEntry, BuildsEntry;
+    // The pause map list's state (not in the settings menu).
+    public static ConfigEntry<string> HiddenEntry, HiddenCatsEntry, ClosedEntry, LitEntry;
     public static KeybindConfigEntry Key;
+    static readonly string[] Modes = { "When useful", "Always", "Off" };
 
     public static bool Off => ModeEntry?.Value == "Off";
     public static bool Always => ModeEntry?.Value == "Always";
@@ -145,7 +153,36 @@ public static class Config
         FogEntry = Category.CreateEntry("fog", true, "Fog of war", "Unexplored ground is dark until someone has been near it.");
         FogEntry.OnValueChanged.Subscribe((_, v) => { Fog.Off = !v; Chunks.FogDirtyAll(); Island.FogDirtyAll(); });
         Key = Category.CreateKeybindEntry("key", EInputKey.n, "Show minimap", "Tap: show the minimap for a few seconds. Double tap: keep it on (or let it hide again).");
+        IconsEntry = Category.CreateEntry("icons", true, "Map icons", "GPS places, vehicles, companions and the team's markers on the minimap.");
+        IconsEntry.OnValueChanged.Subscribe((_, v) => { Hud.HideIcons = !v; Hud.Dirty(); FullMap.Faces(); });
+        BuildsEntry = Category.CreateEntry("builds", true, "Structures", "What players built, on the minimap.");
+        BuildsEntry.OnValueChanged.Subscribe((_, v) => { Hud.HideBuilds = !v; Hud.Dirty(); FullMap.Faces(); });
+        ModeEntry.OnValueChanged.Subscribe((_, _) => FullMap.Faces());
+        HiddenEntry = Category.CreateEntry("list_hidden", "", "Hidden", "", true, false, null);
+        HiddenCatsEntry = Category.CreateEntry("list_hidden_groups", "", "Hidden groups", "", true, false, null);
+        ClosedEntry = Category.CreateEntry("list_folded", "", "Folded groups", "", true, false, null);
+        LitEntry = Category.CreateEntry("list_highlighted", "", "Highlighted", "", true, false, null);
         Hud.Size = SizeEntry.Value;
         Fog.Off = !FogEntry.Value;
+        Hud.HideIcons = !IconsEntry.Value;
+        Hud.HideBuilds = !BuildsEntry.Value;
+        Legend.Load();
+    }
+
+    // The pause map's buttons: switch what the minimap shows, and how often it shows.
+    public static void SetIcons(bool show) { IconsEntry.Value = show; Save(); }
+    public static void SetBuilds(bool show) { BuildsEntry.Value = show; Save(); }
+
+    public static void NextMode()
+    {
+        var i = Array.IndexOf(Modes, ModeEntry.Value);
+        ModeEntry.Value = Modes[(i + 1) % Modes.Length];
+        Save();
+    }
+
+    public static void Save()
+    {
+        try { Category.SaveToFile(false); }
+        catch (Exception e) { Core.Err(e); }
     }
 }

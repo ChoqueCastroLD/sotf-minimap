@@ -1,8 +1,8 @@
-# Minimap
+# Modern Minimap
 
-A modern low-poly 3D minimap for Sons of the Forest. It sits in a round window in the bottom-left corner and turns with your view, and it only comes up when it helps. Open the pause menu for a full map of the island, set a waypoint and follow the route. The fog of war lifts as you explore, is saved with your world, and is shared with everyone in multiplayer.
+A GTA 6 inspired minimap for Sons of the Forest. A wide low-poly 3D map sits in the bottom-left corner, turns with your view, and only comes up when it helps. Open the pause menu for a full-screen map of the whole island, with a list of everything on it, your own named markers and a waypoint to follow. The fog of war lifts as you explore, is saved with your world, and is shared with everyone in multiplayer.
 
-![The round minimap in the bottom-left corner on a sunny day](screenshots/1-minimap.png)
+![The minimap in the bottom-left corner on a beach](screenshots/1-minimap.png)
 
 Single player and multiplayer. Every player needs the mod. Requires [RedLoader](https://github.com/ToniMacaroni/RedLoader) 0.8.6.
 
@@ -12,10 +12,11 @@ The minimap is a small live 3D model of the ground around you, seen from above a
 
 - the terrain with its slopes, beaches, rock and snow;
 - the sea, lakes and rivers;
-- every standing tree, in its own shape and colour. Trees you cut down disappear from the map;
+- every standing tree, in its own shape and colour. Trees you cut down disappear from the map, and the trees right around you turn see-through so you always see yourself;
 - what you and your friends built, from log walls and floors to placed furniture;
-- your waypoint, with its distance and a route line to it;
-- other players' arrows and waypoints, held at the rim when they are far away.
+- the game's own GPS icons: caves, bunkers, vehicles, Kelvin and Virginia, and the places your GPS knows about;
+- your waypoint and its distance;
+- other players' arrows and waypoints, and the team's markers. Far away ones ride the edge of the map.
 
 It zooms out as you go faster, so you can see further ahead when gliding or driving. The light follows the time of day: warm at dawn and dusk, cool and dim at night.
 
@@ -23,7 +24,8 @@ It zooms out as you go faster, so you can see further ahead when gliding or driv
 
 By default the map stays out of the way and shows up only when it is useful:
 
-- while you run, glide or drive;
+- when you travel: 20 m within 5 seconds keeps it up for 15 seconds;
+- while you glide or drive;
 - while you have a waypoint;
 - for a moment when you find new ground;
 - when you tap **N**. Double-tap **N** to keep it on, and double-tap again to let it hide.
@@ -34,28 +36,80 @@ It hides in the inventory, in caves and whenever the game hides its HUD. While i
 
 Open the pause menu and the map fills the whole screen above the menu buttons, north up, tilted a little so the hills show.
 
+![The full map with the whole island explored, the list on the left and the buttons on the right](screenshots/2-full-map.png)
+
 | Input | What it does |
 |---|---|
 | Drag (left or middle button) | Move the map; let go while moving and it glides |
-| Wheel | Zoom in and out around the cursor |
-| **+** / **−** buttons | Zoom in and out |
-| **◎** button | Back to where you are |
+| Wheel | Zoom in and out around the cursor (over the list, it scrolls the list) |
+| WASD or arrow keys | Move the map (hold Shift to go faster) |
+| Space | Back to where you are |
 | Click | Place your waypoint |
 | Right click | Remove your waypoint |
+| Shift + click | Add a marker for the team |
 
 A scale bar in the corner shows the distance at the current zoom.
 
-![The full map with the island explored](screenshots/2-full-map.png)
+### The list
+
+Down the left side, everything on the map is listed by group: **Players** (when you play online), **Companions**, **Places**, **Caves**, **Bunkers**, **Vehicles**, **Other**, and **Waypoints** last. Each line shows how far away it is. Click a name to look at it on the map.
+
+Each line and each group has three buttons:
+
+- **eye**: hide it, on the full map and on the minimap;
+- **highlight**: make it bigger, with a pulsing ring, and fade everything else. Highlighted icons stay on the edge of the minimap however far away they are;
+- **target**: set your waypoint on it. For a moving target such as Kelvin or a friend, the waypoint follows it. On a group, it targets the nearest one.
+
+Click a group's name to fold it. The list scrolls with the wheel. What you hide, fold and highlight is remembered.
+
+### Markers
+
+Markers are named places on the map that the whole team shares. Add one with Shift + click, with the **+** next to **Waypoints**, or keep your current waypoint with the **+** on its line. A small card opens beside it:
+
+- type a name (Enter when done);
+- pick one of 9 colours;
+- pick an icon from the GPS's own set;
+- **Set as waypoint**, **Delete** or **Done**.
+
+The pencil on a marker's line opens the card again. Markers are saved with the world. In multiplayer the host keeps the list, and everyone sees every change at once.
+
+![The marker card: name, colour and icon](screenshots/3-markers.png)
+
+### Buttons
+
+On the right side of the map:
+
+- **+** / **−**: zoom in and out;
+- **◎**: back to where you are;
+- **icons**: show or hide icons on the minimap;
+- **house**: show or hide structures on the minimap;
+- **window**: the minimap mode, **AUTO** (when useful), **ON** (always) or **OFF**.
+
+### Gamepad
+
+The pause menu gets a **MAP** button next to **BACK**. Press it and the map takes the controls:
+
+| Button | What it does |
+|---|---|
+| Left stick / D-pad | Move the map |
+| LT / RT | Zoom out / in |
+| A | Place your waypoint at the centre |
+| X | Add a marker at the centre |
+| Y | Back to where you are |
+| LB / RB | Move between the map, the list and the buttons |
+| B | Back to the map, then to the menu |
+
+In the list and on the buttons, move with the stick and press **A**. Hints at the bottom of the screen show what each button does.
 
 ## Fog of war
 
 Ground you have not been near is dark: only a faint trace of its relief shows through. Walking uncovers about 80 m around you, and a high place such as a cliff, a tree or a glider shows much further. What you uncover is saved with the world.
 
-![The full map early on: only the ground around the player is explored](screenshots/3-fog.png)
+![The full map early on: only the ground around the player is explored](screenshots/4-fog.png)
 
 ## Multiplayer
 
-What one player uncovers, everybody sees. A player who joins later gets the whole explored map from the host. Each player has their own waypoint, in their own colour, and everyone sees the others' waypoints and arrows. Fog is sent in small compressed blocks, only when something changes.
+What one player uncovers, everybody sees. A player who joins later gets the whole explored map and every marker from the host. Each player has their own waypoint, in their own colour, and everyone sees the others' waypoints and arrows. Fog is sent in small compressed blocks, only when something changes.
 
 ## Settings
 
@@ -65,6 +119,7 @@ In the mod settings menu:
 - **Size:** how big the minimap is.
 - **Fog of war:** turn it off to see the whole island from the start.
 - **Show minimap:** the key, **N** by default.
+- **Map icons** and **Structures:** what the minimap shows (also on the full map's buttons).
 
 ## Console commands
 
@@ -72,7 +127,7 @@ For testing, in the game's debug console: `minimap_reveal` uncovers the whole is
 
 ## Performance
 
-The map is drawn from simple meshes into a small texture, separately from the game's camera. The ground is built in 128 m pieces around you and kept until you move away. The game's trees are read once at load, and after that the map waits for the game to report changes such as cut trees or new buildings. Drawing the minimap takes about half a millisecond per frame.
+The map is drawn from simple meshes into a small texture, separately from the game's camera. The ground is built in 128 m pieces around you and kept until you move away. The game's trees are read once at load, and after that the map waits for the game to report changes such as cut trees or new buildings. Drawing the minimap takes about half a millisecond per frame. The list on the full map only refreshes twice a second, and only while the map is open.
 
 ## Install
 

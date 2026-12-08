@@ -257,5 +257,96 @@ public static class Gfx
         return r;
     }
 
+    // --- small line icons for the pause map's list and buttons (white, tinted by the Image colour) ---
+
+    // An icon from a distance function over [-1, 1]² (negative inside), anti-aliased over a pixel.
+    static Sprite Shape(string key, Func<float, float, float> sdf, int n = 48) => Make("icon_" + key, n, n, (x, y) =>
+    {
+        var px = 2f / n;
+        var d = sdf(x / n * 2 - 1, 1 - (1 - y / n) * 2);
+        return new Color(1, 1, 1, Mathf.Clamp01(0.5f - d / px));
+    });
+
+    static float Len(float x, float y) => Mathf.Sqrt(x * x + y * y);
+    static float SegD(float px, float py, float ax, float ay, float bx, float by) => Seg(new Vector2(px, py), new Vector2(ax, ay), new Vector2(bx, by));
+
+    // An eye (shown), and the same struck through (hidden).
+    public static Sprite Eye => Shape("eye", (x, y) =>
+    {
+        var lid = Mathf.Max(Len(x, y - 0.75f) - 1.05f, Len(x, y + 0.75f) - 1.05f);
+        var outline = Mathf.Abs(lid) - 0.09f;
+        var pupil = Len(x, y) - 0.22f;
+        return Mathf.Min(outline, pupil);
+    });
+
+    public static Sprite EyeOff => Shape("eyeoff", (x, y) =>
+    {
+        var lid = Mathf.Max(Len(x, y - 0.75f) - 1.05f, Len(x, y + 0.75f) - 1.05f);
+        var outline = Mathf.Abs(lid) - 0.09f;
+        var slash = SegD(x, y, -0.75f, -0.75f, 0.75f, 0.75f) - 0.1f;
+        var gap = SegD(x, y, -0.75f, -0.75f, 0.75f, 0.75f) - 0.24f;
+        return Mathf.Min(Mathf.Max(outline, -gap), slash);
+    });
+
+    // A four-point sparkle: highlight.
+    public static Sprite Sparkle => Shape("sparkle", (x, y) =>
+    {
+        float ax = Mathf.Abs(x), ay = Mathf.Abs(y);
+        return Mathf.Pow(ax, 0.55f) + Mathf.Pow(ay, 0.55f) - 0.95f;
+    });
+
+    // Cross-hairs: set as the target.
+    public static Sprite Target => Shape("target", (x, y) =>
+    {
+        var ring = Mathf.Abs(Len(x, y) - 0.55f) - 0.09f;
+        var ax = Mathf.Abs(x);
+        var ay = Mathf.Abs(y);
+        var ticks = Mathf.Min(Mathf.Max(ax - 0.09f, Mathf.Abs(ay - 0.75f) - 0.22f), Mathf.Max(ay - 0.09f, Mathf.Abs(ax - 0.75f) - 0.22f));
+        var dot = Len(x, y) - 0.14f;
+        return Mathf.Min(Mathf.Min(ring, ticks), dot);
+    });
+
+    // A small triangle pointing right (turned down when a group is open).
+    public static Sprite Fold => Shape("chevron", (x, y) => Mathf.Min(SegD(x, y, -0.25f, 0.55f, 0.3f, 0), SegD(x, y, 0.3f, 0, -0.25f, -0.55f)) - 0.13f);
+
+    public static Sprite Plus => Shape("plus", (x, y) => Mathf.Min(SegD(x, y, -0.6f, 0, 0.6f, 0), SegD(x, y, 0, -0.6f, 0, 0.6f)) - 0.11f);
+
+    public static Sprite Cross => Shape("cross", (x, y) => Mathf.Min(SegD(x, y, -0.5f, -0.5f, 0.5f, 0.5f), SegD(x, y, -0.5f, 0.5f, 0.5f, -0.5f)) - 0.11f);
+
+    public static Sprite Pencil => Shape("pencil", (x, y) =>
+    {
+        var body = SegD(x, y, -0.55f, -0.55f, 0.5f, 0.5f) - 0.16f;
+        return Mathf.Max(body, -(SegD(x, y, 0.28f, 0.28f, 0.6f, 0.6f) - 0.05f));
+    });
+
+    // A house: buildings on the minimap.
+    public static Sprite House => Shape("house", (x, y) =>
+    {
+        var walls = Mathf.Max(Mathf.Abs(x) - 0.55f, Mathf.Abs(y + 0.32f) - 0.42f);
+        var roof = Mathf.Max(0.08f - y, (Mathf.Abs(x) + y) * 0.7f - 0.58f);
+        var door = Mathf.Max(Mathf.Abs(x) - 0.14f, Mathf.Abs(y + 0.55f) - 0.22f);
+        return Mathf.Max(Mathf.Min(walls, roof), -door);
+    });
+
+    // A diagonal stroke, laid over a button's icon when what it shows is switched off.
+    public static Sprite Slash => Shape("slash", (x, y) => SegD(x, y, -0.7f, -0.7f, 0.7f, 0.7f) - 0.09f);
+
+    // A map pin outline: icons on the minimap.
+    public static Sprite PinIcon => Shape("pinicon", (x, y) =>
+    {
+        var head = Len(x, y - 0.25f) - 0.5f;
+        var tip = Mathf.Max(Mathf.Abs(x) * 1.6f + (y + 0.1f) * 0.9f - 0.45f, -y - 0.85f);
+        var body = Mathf.Min(head, Mathf.Max(tip, y - 0.25f));
+        var hole = Len(x, y - 0.25f) - 0.2f;
+        return Mathf.Max(body, -hole);
+    });
+
+    // The minimap window: its visibility setting.
+    public static Sprite Window => Shape("window", (x, y) =>
+    {
+        var outer = Box(x * 24 + 24, y * 24 + 24, 48, 34, 8) / 24f;
+        return Mathf.Abs(outer) - 0.09f;
+    });
+
     public static string Distance(float m) => m >= 1000 ? (m / 1000f).ToString(m >= 10000 ? "0" : "0.0", System.Globalization.CultureInfo.InvariantCulture) + " km" : (Mathf.Round(m / 10) * 10).ToString("0") + " m";
 }

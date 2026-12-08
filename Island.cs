@@ -145,14 +145,20 @@ public static class Island
     static Vector3 V(float x0, float z0, int k, bool flat, float level) =>
         World.V(x0 + k % (Q + 1) * Fog.Cell, flat ? level : Math.Max(_h[k], World.Sea - 0.3f), z0 + k / (Q + 1) * Fog.Cell);
 
+    static float Own(int k) => _wet[k] > 0 ? Math.Max(_surf[k], _h[k]) : _h[k] + 0.1f;
+
     static void Tri(float x0, float z0, int a, int b, int d, List<Vector3> v, List<Color32> cl, List<int> t)
     {
         var wet = (_wet[a] > 0 ? 1 : 0) + (_wet[b] > 0 ? 1 : 0) + (_wet[d] > 0 ? 1 : 0);
         var water = wet >= 2;
         var level = water ? Math.Max(_wet[a] > 0 ? _surf[a] : -1e5f, Math.Max(_wet[b] > 0 ? _surf[b] : -1e5f, _wet[d] > 0 ? _surf[d] : -1e5f)) : 0;
-        var pa = V(x0, z0, a, water, level);
-        var pb = V(x0, z0, b, water, level);
-        var pd = V(x0, z0, d, water, level);
+        // A stream down a slope is not flat: each corner at its own height, so it lies on the ground instead of
+        // hanging over it in steps.
+        var low = water ? Math.Min(_wet[a] > 0 ? _surf[a] : 1e5f, Math.Min(_wet[b] > 0 ? _surf[b] : 1e5f, _wet[d] > 0 ? _surf[d] : 1e5f)) : 0;
+        var sloped = water && level - low > 1.5f;
+        var pa = V(x0, z0, a, water, sloped ? Own(a) : level);
+        var pb = V(x0, z0, b, water, sloped ? Own(b) : level);
+        var pd = V(x0, z0, d, water, sloped ? Own(d) : level);
         var n = World.UpNormal(pa, pb, pd);
         var mid = World.V((pa.x + pb.x + pd.x) / 3, (pa.y + pb.y + pd.y) / 3, (pa.z + pb.z + pd.z) / 3);
         Color32 col;

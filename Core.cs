@@ -111,6 +111,8 @@ public static class Core
         Fog.Clear();
         Waypoints.Clear();
         Marks.Clear();
+        Places.Clear();
+        Legend.Forget();
     }
 
     public static ulong Me => Online && LocalPlayer.Transform && LocalPlayer.Transform.GetComponent<BoltEntity>() is { } e && e.isAttached ? e.networkId.PackedValue : 1;
