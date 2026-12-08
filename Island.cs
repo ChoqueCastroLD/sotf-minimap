@@ -84,6 +84,7 @@ public static class Island
                 if (h < sea) { _wet[k] = 1; _surf[k] = sea; }
                 else if (LakeAt(bx * Q + i, bz * Q + j, x, h, z, out var w)) { _wet[k] = 2; _surf[k] = w; }
             }
+        Bridge(_wet, _surf, _h, Q + 1);
         var v = new List<Vector3>(Q * Q * 6);
         var c = new List<Color32>(Q * Q * 6);
         var t = new List<int>(Q * Q * 6);
@@ -140,6 +141,41 @@ public static class Island
                 if (v == 0 || !float.IsNaN(v)) return true;
             }
         return false;
+    }
+
+    // A thin stream is narrower than the grid, so only some points land in it and it shows as loose blue dots. A dry
+    // point with stream water on two opposite sides joins them, so the stream reads as one line.
+    public static void Bridge(byte[] wet, float[] surf, float[] h, int n)
+    {
+        for (var j = 1; j < n - 1; j++)
+            for (var i = 1; i < n - 1; i++)
+            {
+                var k = j * n + i;
+                if (wet[k] != 0) continue;
+                int p = -1, q = -1;
+                if (wet[k - 1] == 2 && wet[k + 1] == 2) { p = k - 1; q = k + 1; }
+                else if (wet[k - n] == 2 && wet[k + n] == 2) { p = k - n; q = k + n; }
+                else if (wet[k - n - 1] == 2 && wet[k + n + 1] == 2) { p = k - n - 1; q = k + n + 1; }
+                else if (wet[k - n + 1] == 2 && wet[k + n - 1] == 2) { p = k - n + 1; q = k + n - 1; }
+                // Not over a ridge between two pools.
+                if (p < 0 || h[k] > (surf[p] + surf[q]) / 2 + 3) continue;
+                wet[k] = 3; // marked, so a filled point never bridges the next one
+                surf[k] = Math.Max(h[k], (surf[p] + surf[q]) / 2);
+            }
+        for (var k = 0; k < n * n; k++)
+            if (wet[k] == 3) wet[k] = 2;
+        // A lone point of stream water with nothing around it is a dot, not a stream: leave it dry.
+        for (var j = 1; j < n - 1; j++)
+            for (var i = 1; i < n - 1; i++)
+            {
+                var k = j * n + i;
+                if (wet[k] != 2) continue;
+                var near = false;
+                for (var dz = -1; dz <= 1 && !near; dz++)
+                    for (var dx = -1; dx <= 1; dx++)
+                        if ((dx != 0 || dz != 0) && wet[k + dz * n + dx] != 0) { near = true; break; }
+                if (!near) { wet[k] = 0; surf[k] = h[k]; }
+            }
     }
 
     static Vector3 V(float x0, float z0, int k, bool flat, float level) =>

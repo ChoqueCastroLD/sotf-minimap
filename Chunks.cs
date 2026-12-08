@@ -166,6 +166,7 @@ public static class Chunks
                 if (h < sea) { _wet[k] = 1; _surf[k] = sea; }
                 else if (World.Inside(x, z) && Island.MaybeLake(x, z) && World.Lake(x, h, z, out var s)) { _wet[k] = 2; _surf[k] = s; }
             }
+        Island.Bridge(_wet, _surf, _h, N + 1);
         _v.Clear(); _c.Clear(); _t.Clear();
         var cells = new List<int>(N * N * 2);
         for (var j = 0; j < N; j++)
