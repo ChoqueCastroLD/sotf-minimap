@@ -2,7 +2,7 @@
   "id": "Minimap",
   "name": "Modern Minimap",
   "author": "sotf-mods.com",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "A GTA 6 inspired minimap: a low-poly 3D map in the bottom-left corner that appears when you need it, and a full-screen pause map with a list of everything on it, team markers, waypoints and fog of war, shared in multiplayer.",
   "loaderVersion": "0.8.6",
   "type": "Mod",

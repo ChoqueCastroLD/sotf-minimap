@@ -145,20 +145,21 @@ public static class Island
     static Vector3 V(float x0, float z0, int k, bool flat, float level) =>
         World.V(x0 + k % (Q + 1) * Fog.Cell, flat ? level : Math.Max(_h[k], World.Sea - 0.3f), z0 + k / (Q + 1) * Fog.Cell);
 
-    static float Own(int k) => _wet[k] > 0 ? Math.Max(_surf[k], _h[k]) : _h[k] + 0.1f;
+    static float Own(int k) => _wet[k] > 0 ? Math.Max(_surf[k], _h[k]) : Math.Max(_h[k], World.Sea - 0.3f);
 
     static void Tri(float x0, float z0, int a, int b, int d, List<Vector3> v, List<Color32> cl, List<int> t)
     {
         var wet = (_wet[a] > 0 ? 1 : 0) + (_wet[b] > 0 ? 1 : 0) + (_wet[d] > 0 ? 1 : 0);
         var water = wet >= 2;
         var level = water ? Math.Max(_wet[a] > 0 ? _surf[a] : -1e5f, Math.Max(_wet[b] > 0 ? _surf[b] : -1e5f, _wet[d] > 0 ? _surf[d] : -1e5f)) : 0;
-        // A stream down a slope is not flat: each corner at its own height, so it lies on the ground instead of
-        // hanging over it in steps.
         var low = water ? Math.Min(_wet[a] > 0 ? _surf[a] : 1e5f, Math.Min(_wet[b] > 0 ? _surf[b] : 1e5f, _wet[d] > 0 ? _surf[d] : 1e5f)) : 0;
-        var sloped = water && level - low > 1.5f;
-        var pa = V(x0, z0, a, water, sloped ? Own(a) : level);
-        var pb = V(x0, z0, b, water, sloped ? Own(b) : level);
-        var pd = V(x0, z0, d, water, sloped ? Own(d) : level);
+        // Streams and lake shores: each corner at its own height (on the ground, never hanging in flat steps), and the
+        // water's blue fading to the bank across the triangle, so a stream reads as a soft line instead of a sawtooth.
+        var blend = (_wet[a] == 2 || _wet[b] == 2 || _wet[d] == 2) && (wet < 3 || level - low > 1.5f);
+        if (blend) water = false;
+        var pa = blend ? V(x0, z0, a, true, Own(a)) : V(x0, z0, a, water, level);
+        var pb = blend ? V(x0, z0, b, true, Own(b)) : V(x0, z0, b, water, level);
+        var pd = blend ? V(x0, z0, d, true, Own(d)) : V(x0, z0, d, water, level);
         var n = World.UpNormal(pa, pb, pd);
         var mid = World.V((pa.x + pb.x + pd.x) / 3, (pa.y + pb.y + pd.y) / 3, (pa.z + pb.z + pd.z) / 3);
         Color32 col;
@@ -171,7 +172,12 @@ public static class Island
         else col = World.Lit(World.Ground(mid.y, n, Trees.Wooded(mid.x, mid.z) * 1.15f), n, 0.55f);
         var s = v.Count;
         v.Add(pa); v.Add(pb); v.Add(pd);
-        cl.Add(col); cl.Add(col); cl.Add(col);
+        if (blend)
+        {
+            var w = World.Lit(World.LakeWater, World.V(0, 1, 0), 0.05f);
+            cl.Add(_wet[a] > 0 ? w : col); cl.Add(_wet[b] > 0 ? w : col); cl.Add(_wet[d] > 0 ? w : col);
+        }
+        else { cl.Add(col); cl.Add(col); cl.Add(col); }
         t.Add(s); t.Add(s + 1); t.Add(s + 2);
     }
 
@@ -181,8 +187,7 @@ public static class Island
         {
             var cell = tile.TriCell[i];
             var seen = cell < 0 ? Fog.Off : Fog.Seen(cell % Fog.W, cell / Fog.W);
-            var col = seen ? tile.Base[i * 3] : World.Fogged(tile.Base[i * 3]);
-            tile.Cols[i * 3] = tile.Cols[i * 3 + 1] = tile.Cols[i * 3 + 2] = col;
+            for (var q = i * 3; q < i * 3 + 3; q++) tile.Cols[q] = seen ? tile.Base[q] : World.Fogged(tile.Base[q]);
         }
     }
 

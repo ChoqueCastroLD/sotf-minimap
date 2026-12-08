@@ -192,20 +192,21 @@ public static class Chunks
     static Vector3 V(float x0, float z0, int k, bool flat, float level) =>
         World.V(x0 + k % (N + 1) * Step, flat ? level : Math.Max(_h[k], World.Sea - 0.3f), z0 + k / (N + 1) * Step);
 
-    static float Own(int k) => _wet[k] > 0 ? Math.Max(_surf[k], _h[k]) : _h[k] + 0.1f;
+    static float Own(int k) => _wet[k] > 0 ? Math.Max(_surf[k], _h[k]) : Math.Max(_h[k], World.Sea - 0.3f);
 
     static void Tri(float x0, float z0, int i, int j, int a, int b, int d, List<int> cells)
     {
         var wet = (_wet[a] > 0 ? 1 : 0) + (_wet[b] > 0 ? 1 : 0) + (_wet[d] > 0 ? 1 : 0);
         var water = wet >= 2;
         var level = water ? Math.Max(_wet[a] > 0 ? _surf[a] : -1e5f, Math.Max(_wet[b] > 0 ? _surf[b] : -1e5f, _wet[d] > 0 ? _surf[d] : -1e5f)) : 0;
-        // A stream down a slope is not flat: each corner at its own height, so it lies on the ground instead of
-        // hanging over it in steps.
         var low = water ? Math.Min(_wet[a] > 0 ? _surf[a] : 1e5f, Math.Min(_wet[b] > 0 ? _surf[b] : 1e5f, _wet[d] > 0 ? _surf[d] : 1e5f)) : 0;
-        var sloped = water && level - low > 1.5f;
-        var pa = V(x0, z0, a, water, sloped ? Own(a) : level);
-        var pb = V(x0, z0, b, water, sloped ? Own(b) : level);
-        var pd = V(x0, z0, d, water, sloped ? Own(d) : level);
+        // Streams and lake shores: each corner at its own height (on the ground, never hanging in flat steps), and the
+        // water's blue fading to the bank across the triangle, so a stream reads as a soft line instead of a sawtooth.
+        var blend = (_wet[a] == 2 || _wet[b] == 2 || _wet[d] == 2) && (wet < 3 || level - low > 1.5f);
+        if (blend) water = false;
+        var pa = blend ? V(x0, z0, a, true, Own(a)) : V(x0, z0, a, water, level);
+        var pb = blend ? V(x0, z0, b, true, Own(b)) : V(x0, z0, b, water, level);
+        var pd = blend ? V(x0, z0, d, true, Own(d)) : V(x0, z0, d, water, level);
         var n = World.UpNormal(pa, pb, pd);
         var mid = World.V((pa.x + pb.x + pd.x) / 3, (pa.y + pb.y + pd.y) / 3, (pa.z + pb.z + pd.z) / 3);
         Color32 col;
@@ -213,13 +214,17 @@ public static class Chunks
         {
             var lake = _wet[a] == 2 || _wet[b] == 2 || _wet[d] == 2;
             var depth = level - (_h[a] + _h[b] + _h[d]) / 3;
-            var w = lake ? World.LakeWater : World.Mix(World.ShallowSea, World.DeepSea, depth / 10f);
-            col = World.Lit(w, World.V(0, 1, 0), 0.05f);
+            col = World.Lit(lake ? World.LakeWater : World.Mix(World.ShallowSea, World.DeepSea, depth / 10f), World.V(0, 1, 0), 0.05f);
         }
         else col = World.Lit(World.Ground(mid.y, n, Trees.Wooded(mid.x, mid.z)), n, 0.5f);
         var s = _v.Count;
         _v.Add(pa); _v.Add(pb); _v.Add(pd);
-        _c.Add(col); _c.Add(col); _c.Add(col);
+        if (blend)
+        {
+            var w = World.Lit(World.LakeWater, World.V(0, 1, 0), 0.05f);
+            _c.Add(_wet[a] > 0 ? w : col); _c.Add(_wet[b] > 0 ? w : col); _c.Add(_wet[d] > 0 ? w : col);
+        }
+        else { _c.Add(col); _c.Add(col); _c.Add(col); }
         _t.Add(s); _t.Add(s + 1); _t.Add(s + 2);
         int fx = Fog.CellX(mid.x), fz = Fog.CellZ(mid.z);
         cells.Add(fx >= 0 && fz >= 0 && fx < Fog.W && fz < Fog.H ? fz * Fog.W + fx : -1);
@@ -231,8 +236,7 @@ public static class Chunks
         {
             var cell = c.TriCell[t];
             var seen = cell < 0 ? Fog.Off : Fog.Seen(cell % Fog.W, cell / Fog.W);
-            var col = seen ? c.Base[t * 3] : World.Fogged(c.Base[t * 3]);
-            c.Cols[t * 3] = c.Cols[t * 3 + 1] = c.Cols[t * 3 + 2] = col;
+            for (var q = t * 3; q < t * 3 + 3; q++) c.Cols[q] = seen ? c.Base[q] : World.Fogged(c.Base[q]);
         }
     }
 
