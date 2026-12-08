@@ -38,9 +38,12 @@ public static class Hud
 
     // visibility
     static bool _pinned, _want;
-    static float _holdUntil, _fastFor, _lastTap = -10, _speed, _found, _foundSince;
+    static float _holdUntil, _lastTap = -10, _speed, _found, _foundSince;
     static Vector3 _statePos;
     public static string Reason = "";
+    // Walking about: more than MoveDist metres in MoveWindow seconds shows the map for MoveHold seconds.
+    public static float MoveDist = 20, MoveWindow = 5, MoveHold = 15;
+    static readonly Queue<(float t, Vector2 p)> _trail = new();
 
     public static void Dirty() => _dirty = true;
 
@@ -225,8 +228,12 @@ public static class Hud
         _speed = Mathf.Lerp(_speed, v, 0.5f);
         if (Blocked()) { _want = false; Reason = "blocked"; return; }
         if (Config.Always || _pinned) { _want = true; Reason = _pinned ? "pinned" : "always"; return; }
-        _fastFor = _speed > 6.5f ? _fastFor + dt : 0;
-        if (_fastFor > 0.8f || LocalPlayer.IsGliding || LocalPlayer.IsInGolfCart) _holdUntil = Mathf.Max(_holdUntil, now + 4);
+        // Where we were over the last few seconds (one sample per state tick, five a second).
+        var here = new Vector2(p.x, p.z);
+        _trail.Enqueue((now, here));
+        while (_trail.Count > 1 && now - _trail.Peek().t > MoveWindow) _trail.Dequeue();
+        if ((here - _trail.Peek().p).sqrMagnitude > MoveDist * MoveDist) _holdUntil = Mathf.Max(_holdUntil, now + MoveHold);
+        if (LocalPlayer.IsGliding || LocalPlayer.IsInGolfCart) _holdUntil = Mathf.Max(_holdUntil, now + 4);
         var wp = Waypoints.Has && new Vector2(Waypoints.Mine.x - p.x, Waypoints.Mine.z - p.z).magnitude > 25;
         _want = wp || now < _holdUntil;
         Reason = wp ? "waypoint" : now < _holdUntil ? "hold" : "idle";
