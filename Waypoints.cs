@@ -60,6 +60,9 @@ public static class Waypoints
     static readonly List<int> _t = new();
 
     // The ribbon from the player to the waypoint, rebuilt only when the player moved a few metres or the zoom changed.
+    // The route line to the waypoint: switched off for now (to be finished and polished later); the code stays.
+    public static bool ShowRoute = false;
+
     public static Mesh Route(float width)
     {
         if (!Has || !LocalPlayer.Transform) return null;

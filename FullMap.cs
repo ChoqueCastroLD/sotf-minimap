@@ -19,7 +19,8 @@ public static class FullMap
     static GameObject _root;
     static RectTransform _panel, _map, _arrow, _wp, _bar;
     static RawImage _img;
-    static TextMeshProUGUI _scale, _wpText;
+    static TextMeshProUGUI _scale, _wpText, _northText;
+    static Image _veil, _northImg, _northRing, _barImg;
     static double _wheelAt = -1;
     static RenderTexture _rt;
     static readonly List<(RectTransform rt, Image img)> _mates = new(), _pins = new();
@@ -95,6 +96,12 @@ public static class FullMap
         _map.anchorMin = Vector2.zero;
         _map.anchorMax = Vector2.one;
         _map.offsetMin = _map.offsetMax = Vector2.zero;
+        // The time of day over the map, under the markers.
+        _veil = Gfx.Img("Veil", _map, Gfx.Rounded(2), Color.clear, 10);
+        _veil.type = Image.Type.Sliced;
+        _veil.rectTransform.anchorMin = Vector2.zero;
+        _veil.rectTransform.anchorMax = Vector2.one;
+        _veil.rectTransform.offsetMin = _veil.rectTransform.offsetMax = Vector2.zero;
 
         foreach (var i in Enumerable.Range(0, 4)) _pins.Add(Marker("Pin" + i, _map, Gfx.Pin, Color.white, 26));
         _wp = Marker("Waypoint", _map, Gfx.Pin, Waypoints.MineColor, 34).rt;
@@ -106,8 +113,10 @@ public static class FullMap
         var n = Gfx.Img("North", _panel, Gfx.Circle, new Color(0.08f, 0.09f, 0.1f, 0.95f), 38);
         n.rectTransform.anchorMin = n.rectTransform.anchorMax = new Vector2(0.5f, 1);
         n.rectTransform.anchoredPosition = new Vector2(0, -36);
-        Gfx.Img("Ring", n.transform, Gfx.Ring, new Color(1, 1, 1, 0.35f), 38);
+        _northImg = n;
+        _northRing = Gfx.Img("Ring", n.transform, Gfx.Ring, new Color(1, 1, 1, 0.35f), 38);
         var nt = Gfx.Text("N", n.transform, 21, TextAlignmentOptions.Center);
+        _northText = nt;
         nt.text = "N";
         nt.rectTransform.sizeDelta = new Vector2(38, 38);
 
@@ -127,7 +136,28 @@ public static class FullMap
         _scale.rectTransform.anchorMin = _scale.rectTransform.anchorMax = new Vector2(1, 0);
         _scale.rectTransform.pivot = new Vector2(1, 0.5f);
         _scale.color = new Color(1, 1, 1, 0.8f);
+        _barImg = bar;
         _root.SetActive(false);
+        Render.Refresh();
+        Theme();
+    }
+
+    // The colours of the time of day (called when it changes).
+    public static void Theme()
+    {
+        if (!_root) return;
+        _veil.color = Render.Veil;
+        _northImg.color = Render.Chrome;
+        _northRing.color = Render.Edge;
+        _northText.color = Render.Ink;
+        foreach (var (rt, img, _) in _buttons)
+        {
+            img.color = Render.Chrome;
+            rt.Find("Edge").GetComponent<Image>().color = Render.Edge;
+            rt.Find("Label").GetComponent<TextMeshProUGUI>().color = Render.Ink;
+        }
+        _barImg.color = Render.OverMap;
+        _scale.color = Render.OverMap;
     }
 
     static void Button(string label, int row, int what)
@@ -220,7 +250,7 @@ public static class FullMap
             foreach (var (rt, img, what) in _buttons)
             {
                 var on = RectTransformUtility.RectangleContainsScreenPoint(rt, pos, null);
-                img.color = on ? new Color(0.2f, 0.22f, 0.25f, 0.95f) : new Color(0.08f, 0.09f, 0.1f, 0.9f);
+                img.color = on ? Render.ChromeHover : Render.Chrome;
                 if (on) button = what;
             }
             if (button >= 0) over = false;

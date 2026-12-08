@@ -64,13 +64,32 @@ public static class Render
         else if (h < 17.5f) c = day;
         else if (h < 19.5f) c = Color.Lerp(day, warm, (h - 17.5f) / 2);
         else c = Color.Lerp(warm, night, (h - 19.5f) / 1.5f);
-        if (c != Tint)
+        // How much it is night (0 day, 1 night), easing over dawn and dusk: the whole map UI turns with it.
+        var dark = h < 4.5f || h >= 21 ? 1 : h < 7 ? 1 - Smooth((h - 4.5f) / 2.5f) : h < 18 ? 0 : Smooth((h - 18) / 3);
+        if (c != Tint || Mathf.Abs(dark - Night) > 0.004f)
         {
             Tint = c;
+            Night = dark;
             Hud.Dirty();
             FullMap.Dirty();
+            Hud.Theme();
+            FullMap.Theme();
         }
     }
+
+    static float Smooth(float t) { t = Mathf.Clamp01(t); return t * t * (3 - 2 * t); }
+
+    // The theme: by day a light, washed-out map with pale chrome; by night a dim navy map with dark chrome.
+    public static float Night;
+    // A veil laid over the drawn map (cheap: no redraw), lightening it by day and sinking it into navy by night.
+    public static Color Veil => Color.Lerp(new Color(0.97f, 0.97f, 0.96f, 0.16f), new Color(0.03f, 0.05f, 0.12f, 0.52f), Night);
+    // Panels, badges and buttons, and the text and lines on them.
+    public static Color Chrome => Color.Lerp(new Color(0.94f, 0.95f, 0.96f, 0.94f), new Color(0.07f, 0.08f, 0.11f, 0.92f), Night);
+    public static Color ChromeHover => Color.Lerp(new Color(0.82f, 0.84f, 0.87f, 0.97f), new Color(0.2f, 0.22f, 0.27f, 0.95f), Night);
+    public static Color Ink => Color.Lerp(new Color(0.13f, 0.14f, 0.16f, 1), Color.white, Night);
+    public static Color Edge => Color.Lerp(new Color(1, 1, 1, 0.9f), new Color(0.75f, 0.8f, 0.95f, 0.35f), Night);
+    // Lines and text drawn straight over the map (scale bar).
+    public static Color OverMap => Color.Lerp(new Color(0.12f, 0.13f, 0.15f, 0.85f), new Color(1, 1, 1, 0.8f), Night);
 
     // For testing: a fixed hour for the tint (-1: the game's).
     public static float Hour = -1;

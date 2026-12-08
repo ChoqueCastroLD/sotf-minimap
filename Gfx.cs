@@ -56,6 +56,19 @@ public static class Gfx
         return new Color(1, 1, 1, Mathf.Clamp01(30.5f - d) * Mathf.Clamp01(d - 25.5f));
     });
 
+    // A soft rounded-box shadow (9-sliced): radius r, fading out over `blur` around it.
+    public static Sprite SoftBox(int r, int blur)
+    {
+        var R = r + blur;
+        var n = R * 2 + 4;
+        return Make($"soft{r}_{blur}", n, n, (x, y) =>
+        {
+            var d = Box(x - 2, y - 2, n - 4, n - 4, R);
+            var a = Mathf.Clamp01(-d / blur);
+            return new Color(1, 1, 1, a * a * (3 - 2 * a));
+        }, new Vector4(R + 2, R + 2, R + 2, R + 2));
+    }
+
     // A large disc (the round minimap's window and mask) and its rim: fine enough to stay smooth at any HUD size.
     public static Sprite Disc => Make("disc", 512, 512, (x, y) =>
     {
