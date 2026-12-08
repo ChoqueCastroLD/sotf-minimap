@@ -1,0 +1,10 @@
+{
+  "id": "Minimap",
+  "name": "Minimap",
+  "author": "sotf-mods.com",
+  "version": "1.0.0",
+  "description": "A modern low-poly 3D minimap in the bottom-left corner that appears when you need it, a full map in the pause menu with waypoints, and fog of war that you uncover by exploring, saved with the world and shared in multiplayer.",
+  "loaderVersion": "0.8.6",
+  "type": "Mod",
+  "url": "https://sotf-mods.com/"
+}

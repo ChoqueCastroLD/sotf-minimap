@@ -1,0 +1,172 @@
+using SonsSdk;
+using TMPro;
+using UnityEngine.UI;
+
+namespace Minimap;
+
+// The map's UI pieces, drawn once in code: rounded panels, the player arrow, pins and dots.
+public static class Gfx
+{
+    static readonly Dictionary<string, Sprite> _cache = new();
+
+    static Sprite Make(string key, int w, int h, Func<float, float, Color> px, Vector4 border = default)
+    {
+        if (_cache.TryGetValue(key, out var s) && s) return s;
+        var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "Minimap" + key, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
+        var cols = new Color[w * h];
+        for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+                cols[y * w + x] = px(x + 0.5f, y + 0.5f);
+        t.SetPixels(cols);
+        t.Apply(false, true);
+        s = Sprite.Create(t, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect, border);
+        s.hideFlags = HideFlags.HideAndDontSave;
+        return _cache[key] = s;
+    }
+
+    static float Box(float x, float y, float w, float h, float r)
+    {
+        var dx = Mathf.Max(Mathf.Abs(x - w / 2) - (w / 2 - r), 0);
+        var dy = Mathf.Max(Mathf.Abs(y - h / 2) - (h / 2 - r), 0);
+        return Mathf.Sqrt(dx * dx + dy * dy) - r;
+    }
+
+    // A rounded rectangle (9-sliced), filled; or only its outline of thickness `line`.
+    public static Sprite Rounded(int r, float line = 0)
+    {
+        var n = r * 2 + 4;
+        return Make($"round{r}_{line}", n, n, (x, y) =>
+        {
+            var d = Box(x, y, n, n, r);
+            var a = Mathf.Clamp01(0.5f - d);
+            if (line > 0) a *= Mathf.Clamp01(d + line + 0.5f);
+            return new Color(1, 1, 1, a);
+        }, new Vector4(r + 1, r + 1, r + 1, r + 1));
+    }
+
+    public static Sprite Circle => Make("circle", 64, 64, (x, y) =>
+    {
+        var d = Vector2.Distance(new Vector2(x, y), new Vector2(32, 32));
+        return new Color(1, 1, 1, Mathf.Clamp01(30.5f - d));
+    });
+
+    public static Sprite Ring => Make("ring", 64, 64, (x, y) =>
+    {
+        var d = Vector2.Distance(new Vector2(x, y), new Vector2(32, 32));
+        return new Color(1, 1, 1, Mathf.Clamp01(30.5f - d) * Mathf.Clamp01(d - 25.5f));
+    });
+
+    // The player arrow: a chevron pointing up, white with a dark edge.
+    public static Sprite Arrow => Make("arrow", 64, 64, (x, y) =>
+    {
+        var inside = Chevron(x, y, 0);
+        var edge = Chevron(x, y, 3.5f);
+        var c = Color.Lerp(new Color(0.08f, 0.09f, 0.1f, 1), Color.white, inside);
+        c.a = Mathf.Max(edge * 0.9f, inside);
+        return c;
+    });
+
+    static float Chevron(float x, float y, float grow)
+    {
+        // Distance to an arrow head: tip at the top, two wings, a notch at the bottom.
+        Vector2 p = new(x - 32, y - 32);
+        Vector2 tip = new(0, 26 + grow), l = new(-20 - grow, -24 - grow), r = new(20 + grow, -24 - grow), notch = new(0, -12 + grow * 0.6f);
+        var inside = In(p, tip, r, notch) || In(p, tip, notch, l);
+        var d = Mathf.Min(Seg(p, tip, r), Seg(p, r, notch), Seg(p, notch, l), Seg(p, l, tip));
+        return inside ? 1 : Mathf.Clamp01(1 - d);
+    }
+
+    static bool In(Vector2 p, Vector2 a, Vector2 b, Vector2 c)
+    {
+        float s(Vector2 p1, Vector2 p2, Vector2 p3) => (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y);
+        var d1 = s(p, a, b); var d2 = s(p, b, c); var d3 = s(p, c, a);
+        var neg = d1 < 0 || d2 < 0 || d3 < 0;
+        var pos = d1 > 0 || d2 > 0 || d3 > 0;
+        return !(neg && pos);
+    }
+
+    static float Seg(Vector2 p, Vector2 a, Vector2 b)
+    {
+        var ab = b - a;
+        var t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+        return Vector2.Distance(p, a + ab * t);
+    }
+
+    // A map pin: a round head on a point, with a dark rim and a hole.
+    public static Sprite Pin => Make("pin", 64, 80, (x, y) =>
+    {
+        Vector2 p = new(x - 32, y - 50);
+        var head = 28 - p.magnitude;
+        // the point below the head
+        var cone = y < 50 ? (20 - Mathf.Abs(p.x) * (60f / Mathf.Max(1, y + 4)) * 0.5f) : -1;
+        var shape = Mathf.Max(head, Mathf.Min(cone, y - 2));
+        var a = Mathf.Clamp01(shape + 0.5f);
+        var rim = Mathf.Clamp01(shape - 3.5f);
+        var hole = Mathf.Clamp01(p.magnitude - 9.5f);
+        var c = Color.Lerp(new Color(0.08f, 0.08f, 0.1f), Color.white, rim * hole);
+        c.a = a * Mathf.Max(hole, 0.85f);
+        return c;
+    });
+
+    static TMP_FontAsset _font;
+    static TMP_FontAsset Font => _font ??= GameResources.GetFont("RobotoCondensed-Bold SDF") ?? GameResources.GetFont("RobotoCondensed-Regular SDF") ?? GameResources.GetFont("Roboto-Regular SDF") ?? TMP_Settings.defaultFontAsset;
+
+    public static TextMeshProUGUI Text(string name, Transform parent, float size, TextAlignmentOptions align)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var t = go.AddComponent<TextMeshProUGUI>();
+        t.font = Font;
+        t.fontSize = size;
+        t.alignment = align;
+        t.color = Color.white;
+        t.enableWordWrapping = false;
+        t.raycastTarget = false;
+        return t;
+    }
+
+    // A short text on a small dark plate (distances on the map).
+    public static TextMeshProUGUI Label(string name, Transform parent, float size, Vector2 at)
+    {
+        var plate = Img(name, parent, Rounded(10), new Color(0.06f, 0.07f, 0.08f, 0.82f), 10);
+        plate.type = Image.Type.Sliced;
+        var r = plate.rectTransform;
+        r.anchoredPosition = at;
+        r.sizeDelta = new Vector2(size * 4.6f, size + 8);
+        var t = Text("Text", r, size, TextAlignmentOptions.Center);
+        t.fontStyle = FontStyles.Bold;
+        var tr = t.rectTransform;
+        tr.anchorMin = Vector2.zero;
+        tr.anchorMax = Vector2.one;
+        tr.offsetMin = tr.offsetMax = Vector2.zero;
+        return t;
+    }
+
+    public static Image Img(string name, Transform parent, Sprite s, Color c, float size)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var i = go.AddComponent<Image>();
+        i.sprite = s;
+        i.color = c;
+        i.raycastTarget = false;
+        i.rectTransform.sizeDelta = new Vector2(size, size * s.rect.height / s.rect.width);
+        return i;
+    }
+
+    public static GameObject Canvas(string name, int order)
+    {
+        var go = new GameObject(name);
+        Object.DontDestroyOnLoad(go);
+        var c = go.AddComponent<Canvas>();
+        c.renderMode = RenderMode.ScreenSpaceOverlay;
+        c.sortingOrder = order;
+        var s = go.AddComponent<CanvasScaler>();
+        s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        s.referenceResolution = new Vector2(1920, 1080);
+        s.matchWidthOrHeight = 1;
+        return go;
+    }
+
+    public static string Distance(float m) => m >= 1000 ? (m / 1000f).ToString(m >= 10000 ? "0" : "0.0", System.Globalization.CultureInfo.InvariantCulture) + " km" : (Mathf.Round(m / 10) * 10).ToString("0") + " m";
+}
