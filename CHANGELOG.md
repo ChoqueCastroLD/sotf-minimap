@@ -1,0 +1,55 @@
+# Changelog
+
+## 1.4.0
+- The N is smaller and rides the minimap's frame line, like a car's satnav. It is always a black badge with a white N, day and night.
+- The waypoint is now a small diamond with its distance in a tag beside it, instead of the big yellow pin. Teammates' waypoints are diamonds in their own colour.
+- Strength uses the game's own arm icon, with your level beside it and a ring that fills toward the next level.
+- Vitals now show what the game's gauge showed: the health bar flashes when you are hurt, the cold's bite shows on the stamina bar, armour plates take each armour's own colour, and the badges glow gold (well fed or watered) or purple (well rested).
+- New setting "Hide blueprint gather list", on by default: hides the "Gather Sticks 1/24" list the game shows at the left while you place a blueprint.
+- Buildings in unexplored ground no longer show on the minimap or the full map. They appear as you explore.
+
+## 1.3.0
+- New vitals: the game's round gauge and the GPS tracker's round map give way to slim armour, health and stamina bars and round badges for strength, water, food and rest in the bottom-right corner. Low values pulse, the stamina bar shows how far vitality lets it refill, and armour shows one plate per piece worn. You can turn it off in the settings ("Vitals bars").
+- Pause map: hold the right mouse button and drag to orbit the map (turn and tilt). On a gamepad, use the right stick. Click the N, or press the right stick, to go back to north up.
+- Map icons are now round GPS-style badges, centred and easier to read on snow and forest.
+- Caves have their names: Cave A to G and Snow cave A to C, with west/east when a cave has two entrances.
+- The list on the pause map has a backing plate, and icons no longer show under it.
+- On the minimap, icons on the edge stay whole and the N stays inside the frame.
+
+## 1.2.4
+- Streams with gaps of up to two map points are joined, so rivers run as one line from the mountain to the sea.
+
+## 1.2.3
+- Thin streams are one continuous line on the map: one-point gaps between stream water are filled in.
+- No more loose blue dots in the snow: lone specks of water that belong to no stream or lake are left out.
+
+## 1.2.2
+- Rivers and streams are soft lines on the map at every zoom: the hard zigzag along the mountain streams is gone.
+
+## 1.2.1
+- Streams and lake shores on the map are soft lines instead of jagged steps, at every zoom.
+- Fog of war paints per corner, so explored edges blend smoothly.
+- Marker icons in the list update at once when you change a marker's colour or icon.
+- The marker card opens beside the marker, and the map centres on it.
+- The scale bar sits on a small plate so it reads over any ground.
+- Multiplayer checked: players list with names, marker add/edit/delete sync and late join.
+
+## 1.2.0
+- Renamed to Modern Minimap.
+- New list on the full map: everything on it grouped by Players, Companions, Places, Caves, Bunkers, Vehicles and Waypoints, with distances. Hide, highlight or target any item or a whole group; folds, scrolls and remembers your choices.
+- Markers for the team: Shift + click (or the + in the list) adds a named marker with its own colour and a GPS icon. Saved with the world and shared in multiplayer.
+- Target a moving companion or player and your waypoint follows them.
+- Highlighted icons grow, pulse and stay on the edge of the minimap.
+- New buttons on the full map: minimap icons, structures, and the minimap mode (AUTO / ON / OFF).
+- Gamepad: a MAP button in the pause menu; move, zoom, place waypoints and markers, and use the list and buttons with the pad.
+- A wider minimap with rounded corners, and a time-of-day light for both maps.
+- The minimap comes up when you travel 20 m within 5 seconds and stays for 15 seconds.
+- The minimap shows the game's own GPS icons: caves, bunkers, vehicles, companions and known places.
+- Trees right around you turn see-through, and the snow line shows on the mountain.
+- The scale bar reads over snow.
+
+## 1.1.0
+- Round minimap and a full-screen pause map you can drag, zoom with the wheel and with buttons.
+
+## 1.0.0
+- First release.
