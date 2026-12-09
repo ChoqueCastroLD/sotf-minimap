@@ -133,7 +133,7 @@ public static class Config
     public static ConfigEntry<string> ModeEntry;
     public static ConfigEntry<bool> FogEntry;
     public static ConfigEntry<float> SizeEntry;
-    public static ConfigEntry<bool> IconsEntry, BuildsEntry, BarsEntry;
+    public static ConfigEntry<bool> IconsEntry, BuildsEntry, BarsEntry, BlueprintEntry;
     // The pause map list's state (not in the settings menu).
     public static ConfigEntry<string> HiddenEntry, HiddenCatsEntry, ClosedEntry, LitEntry;
     public static KeybindConfigEntry Key;
@@ -151,7 +151,7 @@ public static class Config
         SizeEntry.SetRange(200, 420);
         SizeEntry.OnValueChanged.Subscribe((_, v) => { Hud.Size = v; if (Core.InGame) Hud.Init(); });
         FogEntry = Category.CreateEntry("fog", true, "Fog of war", "Unexplored ground is dark until someone has been near it.");
-        FogEntry.OnValueChanged.Subscribe((_, v) => { Fog.Off = !v; Chunks.FogDirtyAll(); Island.FogDirtyAll(); });
+        FogEntry.OnValueChanged.Subscribe((_, v) => { Fog.Off = !v; Chunks.FogDirtyAll(); Island.FogDirtyAll(); Builds.FogDirtyAll(); });
         Key = Category.CreateKeybindEntry("key", EInputKey.n, "Show minimap", "Tap: show the minimap for a few seconds. Double tap: keep it on (or let it hide again).");
         IconsEntry = Category.CreateEntry("icons", true, "Map icons", "GPS places, vehicles, companions and the team's markers on the minimap.");
         IconsEntry.OnValueChanged.Subscribe((_, v) => { Hud.HideIcons = !v; Hud.Dirty(); FullMap.Faces(); });
@@ -160,6 +160,8 @@ public static class Config
         ModeEntry.OnValueChanged.Subscribe((_, _) => FullMap.Faces());
         BarsEntry = Category.CreateEntry("vitals_bars", true, "Vitals bars", "Replace the game's round vitals gauge and the GPS tracker's round map with slim bars and badges in the bottom-right corner (the Modern Minimap takes the GPS map's place).");
         BarsEntry.OnValueChanged.Subscribe((_, v) => Bars.On = v);
+        BlueprintEntry = Category.CreateEntry("hide_blueprint_list", true, "Hide blueprint gather list", "Hide the list of items still to gather (\"Gather Sticks 1/24\") that the game shows at the left of the screen while a blueprint is placed.");
+        BlueprintEntry.OnValueChanged.Subscribe((_, v) => BlueprintList.Hide = v);
         HiddenEntry = Category.CreateEntry("list_hidden", "", "Hidden", "", true, false, null);
         HiddenCatsEntry = Category.CreateEntry("list_hidden_groups", "", "Hidden groups", "", true, false, null);
         ClosedEntry = Category.CreateEntry("list_folded", "", "Folded groups", "", true, false, null);
@@ -169,6 +171,7 @@ public static class Config
         Hud.HideIcons = !IconsEntry.Value;
         Hud.HideBuilds = !BuildsEntry.Value;
         Bars.On = BarsEntry.Value;
+        BlueprintList.Hide = BlueprintEntry.Value;
         Legend.Load();
     }
 

@@ -142,6 +142,38 @@ public static class Gfx
         return c;
     });
 
+    // A waypoint: a small diamond with a thin dark rim and a dark dot in the middle, like the game's flat map glyphs.
+    // Only the light part takes the Image colour, so the rim stays dark whatever the player colour.
+    public static Sprite Diamond => Make("diamond", 64, 64, (x, y) =>
+    {
+        float u = x / 32 - 1, v = y / 32 - 1, px = 1 / 32f;
+        var d = (Mathf.Abs(u) + Mathf.Abs(v)) * 0.7071f;
+        var outer = Mathf.Clamp01((0.66f - d) / px + 0.5f);
+        var core = Mathf.Clamp01((0.53f - d) / px + 0.5f);
+        var dot = Mathf.Clamp01((Len(u, v) - 0.12f) / px + 0.5f);
+        var c = Color.Lerp(new Color(0.05f, 0.055f, 0.06f), Color.white, core * dot);
+        c.a = outer * 0.96f;
+        return c;
+    });
+
+    // A distance under a waypoint: small text on a faint plate that hugs it (Fit sizes it when the text changes).
+    public static TextMeshProUGUI Tag(string name, Transform parent, float size)
+    {
+        var t = Label(name, parent, size, Vector2.zero);
+        var plate = t.transform.parent.GetComponent<Image>();
+        plate.sprite = Rounded(6);
+        plate.color = new Color(0.04f, 0.045f, 0.05f, 0.62f);
+        t.fontStyle = FontStyles.Normal;
+        return t;
+    }
+
+    public static void Fit(TextMeshProUGUI t, string text)
+    {
+        if (t.text == text) return;
+        t.text = text;
+        t.transform.parent.GetComponent<RectTransform>().sizeDelta = new Vector2(t.preferredWidth + 10, t.fontSize + 5);
+    }
+
     static TMP_FontAsset _font;
     static TMP_FontAsset Font => _font ??= GameResources.GetFont("RobotoCondensed-Bold SDF") ?? GameResources.GetFont("RobotoCondensed-Regular SDF") ?? GameResources.GetFont("Roboto-Regular SDF") ?? TMP_Settings.defaultFontAsset;
 

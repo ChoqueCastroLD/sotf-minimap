@@ -107,6 +107,7 @@ public static class Fog
         var z = World.Min.y + (cz + 0.5f) * Cell;
         Chunks.FogDirty(x, z);
         Island.FogDirty(x, z);
+        Builds.FogDirty(x, z);
     }
 
     public static void RevealAll()
@@ -123,6 +124,7 @@ public static class Fog
         foreach (var b in _blocks) Array.Clear(b, 0, b.Length);
         Chunks.FogDirtyAll();
         Island.FogDirtyAll();
+        Builds.FogDirtyAll();
         _last = new Vector3(1e9f, 0, 0);
     }
 
@@ -216,6 +218,7 @@ public static class Fog
             }
             Chunks.FogDirtyAll();
             Island.FogDirtyAll();
+            Builds.FogDirtyAll();
             var count = 0;
             foreach (var b in _blocks) foreach (var v in b) count += System.Numerics.BitOperations.PopCount(v);
             Core.Log($"fog loaded: {count} cells seen");

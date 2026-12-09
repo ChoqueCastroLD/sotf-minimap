@@ -1,3 +1,4 @@
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Sons.Wearable.Armour;
 using TheForest.Utils;
 using TMPro;
@@ -17,19 +18,20 @@ public static class Bars
     static readonly Color Back = new(0, 0, 0, 0.5f), Edge = new(1, 1, 1, 0.13f);
     static readonly Color Red = new(0.98f, 0.21f, 0.25f), Teal = new(0.16f, 0.84f, 0.86f), Violet = new(0.64f, 0.47f, 1f);
     static readonly Color Ring = new(0.086f, 0.929f, 0.663f), Gold = new(1f, 0.79f, 0.26f), Frost = new(0.55f, 0.85f, 1f), Sick = new(0.62f, 0.86f, 0.25f);
+    static readonly Color Fortified = new(0.74f, 0.42f, 1f);
 
     class Bar
     {
-        public RectTransform Clip, Ghost, Cap;
+        public RectTransform Clip, Ghost, Cap, Chill;
         public Image Fill, Glyph, Rim;
         public float Shown = -1, GhostShown = -1;
     }
 
     class Ring_
     {
-        public Image Fill, Track, Disc, Icon;
+        public Image Fill, Buff, Track, Disc, Icon;
         public RectTransform Root;
-        public float Shown = -1;
+        public float Shown = -1, BuffShown;
     }
 
     static GameObject _root, _vanilla;
@@ -43,7 +45,9 @@ public static class Bars
     static PlayerArmourSystem _armourSys;
     static float _nextArmour;
     static readonly float[] _plateFill = new float[10];
+    static readonly Color[] _plateColor = new Color[10];
     static int _lastLevel = -1;
+    static float _lastHealth = -1, _flash, _pop;
 
     public static void Init()
     {
@@ -57,8 +61,10 @@ public static class Bars
         if (GameObject.Find("PlayerStandin/PlayerUI/PlayerMiniMap") is { } mm)
             foreach (var c in mm.GetComponentsInChildren<Canvas>(true)) if (c) _gps.Add(c);
         var sprites = new Dictionary<string, Sprite>();
-        foreach (var im in ui.GetComponentsInChildren<Image>(true))
+        var images = ui.GetComponentsInChildren<Image>(true);
+        foreach (var im in images)
             if (im.sprite && !sprites.ContainsKey(im.name)) sprites[im.name] = im.sprite;
+        var arm = StrengthIcon(images, hud);
 
         _root = new GameObject("MinimapVitals");
         var rt = _root.AddComponent<RectTransform>();
@@ -100,13 +106,22 @@ public static class Bars
         // The badges, top to bottom: strength, water, food, rest.
         var bx = -(barsW + 18 + Badge / 2);
         float y = badgesH - Badge / 2;
-        _strength = MakeRing("Strength", rt, bx, y, null);
-        _level = Gfx.Text("Level", _strength.Root, 19, TextAlignmentOptions.Center);
+        _strength = MakeRing("Strength", rt, bx, y, arm);
+        _strength.Fill.color = Gold;
+        // With the arm in the middle the level is only a small number in the corner; without it, the number is the badge.
+        _level = Gfx.Text("Level", _strength.Root, arm ? 11 : 19, TextAlignmentOptions.Center);
         _level.fontStyle = FontStyles.Bold;
         var lr = _level.rectTransform;
         lr.anchorMin = lr.anchorMax = new Vector2(0.5f, 0.5f);
-        lr.sizeDelta = new Vector2(Badge, Badge);
-        lr.anchoredPosition = new Vector2(0, 0.5f);
+        lr.sizeDelta = arm ? new Vector2(14, 14) : new Vector2(Badge, Badge);
+        lr.anchoredPosition = arm ? new Vector2(Badge * 0.36f, -Badge * 0.36f) : new Vector2(0, 0.5f);
+        if (arm)
+        {
+            // A dark dot behind the small number, so it reads over the ring.
+            var dot = Gfx.Img("LevelDot", _strength.Root, Gfx.DiscHi, new Color(0.02f, 0.025f, 0.03f, 0.9f), 15);
+            dot.rectTransform.anchoredPosition = lr.anchoredPosition;
+            _level.transform.SetAsLastSibling();
+        }
         y -= Badge + BadgeGap;
         _water = MakeRing("Water", rt, bx, y, sprites.GetValueOrDefault("HydrationIcon"));
         y -= Badge + BadgeGap;
@@ -114,9 +129,97 @@ public static class Bars
         y -= Badge + BadgeGap;
         _rest = MakeRing("Rest", rt, bx, y, sprites.GetValueOrDefault("RestedIcon"));
         _lastLevel = -1;
+        _lastHealth = -1;
+        _flash = _pop = 0;
         _nextArmour = 0;
         Hide(true);
     }
+
+    // The game's flexed arm for the strength badge. Its exact name is not pinned down, so the first vitals image
+    // called something with "Strength" that is an icon (not a ring, fill or backdrop) wins; failing that, the
+    // texture of such a piece in the game's 3D gauge. Looked up once, when the bars are built.
+    static Sprite StrengthIcon(Il2CppArrayBase<Image> images, Transform hud)
+    {
+        Image best = null;
+        foreach (var im in images)
+        {
+            if (!im.sprite || !(IconLike(im.name) || IconLike(im.sprite.name))) continue;
+            if (!best || !IsIcon(best) && IsIcon(im)) best = im;
+        }
+        if (best)
+        {
+            Core.Log($"strength icon: image '{best.name}' sprite '{best.sprite.name}'");
+            return best.sprite;
+        }
+        try
+        {
+            var gui = hud.GetComponentInChildren<Sons.VitalsGui>(true);
+            if (gui && gui._renderersGroup)
+                foreach (var r in gui._renderersGroup.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (!r || !IconLike(r.name) || !r.sharedMaterial) continue;
+                    var m = r.sharedMaterial;
+                    foreach (var prop in new[] { "_MainTex", "_BaseColorMap", "_UnlitColorMap", "_BaseMap", "_EmissiveColorMap" })
+                    {
+                        if (!m.HasProperty(prop)) continue;
+                        var tex = m.GetTexture(prop)?.TryCast<Texture2D>();
+                        if (!tex) continue;
+                        Core.Log($"strength icon: gauge mesh '{r.name}' texture '{tex.name}'");
+                        var s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100);
+                        s.hideFlags = HideFlags.HideAndDontSave;
+                        return s;
+                    }
+                }
+        }
+        catch (Exception e) { Core.Err(e); }
+        // Last: any loaded sprite or texture named for strength (one search, once, when the bars are built).
+        try
+        {
+            var found = new List<string>();
+            Sprite pick = null;
+            foreach (var sp in Resources.FindObjectsOfTypeAll<Sprite>())
+            {
+                if (!sp || !sp.name.ToLowerInvariant().Contains("strength")) continue;
+                found.Add("sprite " + sp.name);
+                if (IconLike(sp.name) && !sp.name.ToLowerInvariant().Contains("boost") && (!pick || sp.name.ToLowerInvariant().Contains("icon"))) pick = sp;
+            }
+            Texture2D tpick = null;
+            foreach (var tx in Resources.FindObjectsOfTypeAll<Texture2D>())
+            {
+                if (!tx || !tx.name.ToLowerInvariant().Contains("strength")) continue;
+                found.Add($"texture {tx.name} {tx.width}x{tx.height}");
+                // The plain arm, not the boosted one or its outline.
+                var tn = tx.name.ToLowerInvariant();
+                if (!IconLike(tx.name) || tn.Contains("boost")) continue;
+                if (!tpick || tn == "strengthicon" || tn.Contains("icon") && !tpick.name.ToLowerInvariant().Contains("icon")) tpick = tx;
+            }
+            Core.Log("strength candidates: " + string.Join(", ", found));
+            if (pick) { Core.Log("strength icon: sprite " + pick.name); return pick; }
+            if (tpick)
+            {
+                Core.Log("strength icon: texture " + tpick.name);
+                var s = Sprite.Create(tpick, new Rect(0, 0, tpick.width, tpick.height), new Vector2(0.5f, 0.5f), 100);
+                s.hideFlags = HideFlags.HideAndDontSave;
+                return s;
+            }
+        }
+        catch (Exception e) { Core.Err(e); }
+        var names = new List<string>();
+        foreach (var im in images) if (im.sprite) names.Add(im.name);
+        Core.Log("strength icon not found; vitals images: " + string.Join(", ", names));
+        return null;
+    }
+
+    static bool IconLike(string n)
+    {
+        n = n.ToLowerInvariant();
+        if (!n.Contains("strength")) return false;
+        foreach (var bad in new[] { "ring", "fill", "back", "bg", "disc", "glow", "outline", "shadow", "frame", "track" })
+            if (n.Contains(bad)) return false;
+        return true;
+    }
+
+    static bool IsIcon(Image im) => im.name.ToLowerInvariant().Contains("icon") || im.sprite.name.ToLowerInvariant().Contains("icon");
 
     static Transform Find(string name)
     {
@@ -179,6 +282,12 @@ public static class Bars
         b.Cap = cap.rectTransform;
         b.Cap.anchorMin = b.Cap.anchorMax = b.Cap.pivot = new Vector2(0.5f, 1);
         b.Cap.gameObject.SetActive(false);
+        // The part the cold takes on top of that, pale blue.
+        var chill = Gfx.Img("Chill", br, Gfx.Rounded(6), new Color(Frost.r, Frost.g, Frost.b, 0.38f), BarW);
+        chill.type = Image.Type.Sliced;
+        b.Chill = chill.rectTransform;
+        b.Chill.anchorMin = b.Chill.anchorMax = b.Chill.pivot = new Vector2(0.5f, 1);
+        b.Chill.gameObject.SetActive(false);
 
         b.Rim = Gfx.Img("Rim", br, Gfx.Rounded(6, 1.5f), Edge, BarW);
         b.Rim.type = Image.Type.Sliced;
@@ -214,6 +323,13 @@ public static class Bars
         g.Fill.fillMethod = Image.FillMethod.Radial360;
         g.Fill.fillOrigin = (int)Image.Origin360.Top;
         g.Fill.fillClockwise = true;
+        // The fortified part (energy drinks, good meals): an arc of its own laid over the end of the fill.
+        g.Buff = Gfx.Img("Buff", root, Gfx.RingHi, Gold, Badge);
+        g.Buff.type = Image.Type.Filled;
+        g.Buff.fillMethod = Image.FillMethod.Radial360;
+        g.Buff.fillOrigin = (int)Image.Origin360.Top;
+        g.Buff.fillClockwise = true;
+        g.Buff.gameObject.SetActive(false);
         if (icon)
         {
             g.Icon = Gfx.Img("Icon", root, icon, Color.white, Badge * 0.56f);
@@ -259,11 +375,18 @@ public static class Bars
         var hf = Mathf.Clamp01(v.GetHealthFactor());
         var low = hf < 0.25f && hf > 0;
         Set(_health, hf, Mathf.Clamp01(v.GetTargetHealthFactor()), dt);
+        // A hit flashes the bar white for a moment (raw health, so a bigger max from strength does not count as a hit).
+        var hp = v.GetHealth();
+        if (_lastHealth >= 0 && hp < _lastHealth - 0.05f) _flash = 1;
+        _lastHealth = hp;
+        _flash = Mathf.MoveTowards(_flash, 0, dt * 3);
         var hc = v._isCold ? Color.Lerp(Red, Frost, 0.45f) : v.GetSicknessFactor() > 0.05f ? Color.Lerp(Red, Sick, 0.5f) : Red;
         if (low) hc = Color.Lerp(hc, Color.white, 0.35f * (0.5f + 0.5f * Mathf.Sin(t * 7)));
+        if (_flash > 0) hc = Color.Lerp(hc, Color.white, 0.8f * _flash);
         _health.Fill.color = hc;
-        _health.Glyph.color = low ? hc : new Color(Red.r, Red.g, Red.b, 0.95f);
-        _health.Rim.color = v._isCold ? new Color(Frost.r, Frost.g, Frost.b, 0.55f) : Edge;
+        _health.Glyph.color = low || _flash > 0 ? hc : new Color(Red.r, Red.g, Red.b, 0.95f);
+        var rim = v._isCold ? new Color(Frost.r, Frost.g, Frost.b, 0.55f) : Edge;
+        _health.Rim.color = _flash > 0 ? Color.Lerp(rim, Color.white, 0.7f * _flash) : rim;
 
         var sf = Mathf.Clamp01(v.GetStaminaFactor());
         Set(_stamina, sf, sf, dt);
@@ -272,26 +395,51 @@ public static class Bars
         var capped = vit < 0.985f;
         if (_stamina.Cap.gameObject.activeSelf != capped) _stamina.Cap.gameObject.SetActive(capped);
         if (capped) _stamina.Cap.sizeDelta = new Vector2(BarW, Mathf.Max(BarW, _h * (1 - vit)));
+        // Cold lowers vitality's ceiling too: that share of the bar is pale blue, so warming up visibly gives it back.
+        var lost = v.GetVitalityLostFromCold();
+        var chill = lost > 0 ? Mathf.Clamp01(lost / (v.GetResolvedMaxVitality() + lost)) : 0;
+        var chilled = chill > 0.01f;
+        if (_stamina.Chill.gameObject.activeSelf != chilled) _stamina.Chill.gameObject.SetActive(chilled);
+        if (chilled) _stamina.Chill.sizeDelta = new Vector2(BarW, Mathf.Max(BarW, _h * chill));
         _stamina.Fill.color = sf < 0.15f ? Color.Lerp(Teal, Color.white, 0.3f * (0.5f + 0.5f * Mathf.Sin(t * 7))) : Teal;
 
         if (t >= _nextArmour) Armour(t);
         for (var i = 0; i < 10; i++)
         {
             var a = _plateFill[i];
-            _plates[i].color = a > 0 ? new Color(Violet.r, Violet.g, Violet.b, 0.3f + 0.7f * a) : Color.clear;
+            var pc = _plateColor[i];
+            _plates[i].color = a > 0 ? new Color(pc.r, pc.g, pc.b, 0.3f + 0.7f * a) : Color.clear;
         }
 
-        Badge_(_water, v.GetHydrationFactor(), v.IsHydrationBuffed(), dt, t);
-        Badge_(_food, v.GetFullnessFactor(), v.IsFullnessBuffed(), dt, t);
-        Badge_(_rest, v.GetRestFactor(), v.IsRestedBuffed(), dt, t);
+        Badge_(_water, v.GetHydrationFactor(), v.IsHydrationBuffed() ? v.GetHydrationBuffFactor() : 0, Gold, dt, t);
+        Badge_(_food, v.GetFullnessFactor(), v.IsFullnessBuffed() ? v.GetFullnessBuffFactor() : 0, Gold, dt, t);
+        Badge_(_rest, v.GetRestFactor(), v.IsRestedBuffed() ? v.GetRestedBuffFactor() : 0, Fortified, dt, t);
+        Strength(v, dt);
+    }
+
+    // Strength: the ring fills toward the next level as you fight, chop and carry; a new level pops the badge.
+    static void Strength(Vitals v, float dt)
+    {
         var lv = v._currentStrengthLevel;
+        var top = lv >= v._maxStrengthLevel;
+        var f = top ? 1 : Mathf.Clamp01(v.GetStrengthFactor());
         if (lv != _lastLevel)
         {
+            if (_lastLevel >= 0 && lv > _lastLevel) _pop = 1;
             _lastLevel = lv;
             _level.text = lv.ToString();
-            _strength.Fill.fillAmount = 1;
-            _strength.Fill.color = Gold;
+            _strength.Shown = -1;
         }
+        var g = _strength;
+        g.Shown = g.Shown < 0 ? f : Mathf.MoveTowards(g.Shown, f, dt * 0.8f);
+        g.Fill.fillAmount = _pop > 0 ? 1 : g.Shown;
+        g.Fill.color = _pop > 0 ? Color.Lerp(Gold, Color.white, _pop) : top ? Gold : Color.Lerp(Red, Gold, 0.35f + 0.65f * g.Shown);
+        if (_pop > 0)
+        {
+            _pop = Mathf.MoveTowards(_pop, 0, dt * 1.2f);
+            g.Root.localScale = Vector3.one * (1 + 0.22f * Mathf.Sin(_pop * Mathf.PI));
+        }
+        else if (g.Root.localScale.x != 1) g.Root.localScale = Vector3.one;
     }
 
     static void Set(Bar b, float f, float ghost, float dt)
@@ -302,12 +450,23 @@ public static class Bars
         b.Ghost.sizeDelta = new Vector2(BarW, _h * b.GhostShown);
     }
 
-    static void Badge_(Ring_ g, float f, bool buffed, float dt, float t)
+    static void Badge_(Ring_ g, float f, float buff, Color buffColour, float dt, float t)
     {
         f = Mathf.Clamp01(f);
         g.Shown = g.Shown < 0 ? f : Mathf.MoveTowards(g.Shown, f, dt * 1.2f);
         g.Fill.fillAmount = g.Shown;
-        var c = buffed ? Gold : Ring;
+        // The fortified share sits at the end of the fill (it is what drains first), turned round to start where it begins.
+        var b = Mathf.Min(Mathf.Clamp01(buff), g.Shown);
+        g.BuffShown = Mathf.MoveTowards(g.BuffShown, b, dt * 1.2f);
+        var fortified = g.BuffShown > 0.004f;
+        if (g.Buff.gameObject.activeSelf != fortified) g.Buff.gameObject.SetActive(fortified);
+        if (fortified)
+        {
+            g.Buff.fillAmount = g.BuffShown;
+            g.Buff.rectTransform.localEulerAngles = new Vector3(0, 0, -360 * (g.Shown - g.BuffShown));
+            g.Buff.color = buffColour;
+        }
+        var c = Ring;
         var low = f < 0.2f;
         if (low)
         {
@@ -341,6 +500,9 @@ public static class Bars
             {
                 if (s == null || !s.ArmourPiece || n >= 10) continue;
                 var rating = s.ArmourPiece.ArmourRating;
+                // Each piece in the game's own colour for it (bone, tech, creepy, golden...); violet if it has none.
+                var uc = s.ArmourPiece.UiColor;
+                _plateColor[n] = uc.a > 0.05f && uc.r + uc.g + uc.b > 0.15f ? uc : Violet;
                 _plateFill[n++] = rating > 0 ? Mathf.Clamp01(s.RemainingArmourpoints / rating) : 1;
             }
         for (var i = n; i < 10; i++) _plateFill[i] = 0;

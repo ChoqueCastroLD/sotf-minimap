@@ -160,10 +160,11 @@ public static class FullMap
         _marksRoot.SetParent(_map, false);
         _marksRoot.anchorMin = _marksRoot.anchorMax = new Vector2(0.5f, 0.5f);
         _marksRoot.sizeDelta = Vector2.zero;
-        foreach (var i in Enumerable.Range(0, 4)) _pins.Add(Marker("Pin" + i, _map, Gfx.Pin, Color.white, 26));
-        _wp = Marker("Waypoint", _map, Gfx.Pin, Waypoints.MineColor, 34).rt;
-        _wp.pivot = new Vector2(0.5f, 0.05f);
-        _wpText = Gfx.Label("Distance", _wp, 20, new Vector2(0, 54));
+        // The same small waypoint diamonds as the minimap, the distance just over ours.
+        foreach (var i in Enumerable.Range(0, 4)) _pins.Add(Marker("Pin" + i, _map, Gfx.Diamond, Color.white, 20));
+        _wp = Marker("Waypoint", _map, Gfx.Diamond, Waypoints.MineColor, 22).rt;
+        _wpText = Gfx.Tag("Distance", _wp, 15);
+        _wpText.transform.parent.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, 25);
         foreach (var i in Enumerable.Range(0, 7)) _mates.Add(Gfx.PlayerArrow("Mate" + i, _map, 22, Color.white));
         _arrow = Gfx.PlayerArrow("Player", _map, 26, Gfx.GpsYellow).rt;
 
@@ -832,7 +833,7 @@ public static class FullMap
             _wp.gameObject.SetActive(true);
             _wp.anchoredPosition = at;
             _wp.localScale = Vector3.one * (Legend.Lit("W:me") ? grow : 1);
-            _wpText.text = Gfx.Distance(new Vector2(Waypoints.Mine.x - p.x, Waypoints.Mine.z - p.z).magnitude);
+            Gfx.Fit(_wpText, Gfx.Distance(new Vector2(Waypoints.Mine.x - p.x, Waypoints.Mine.z - p.z).magnitude));
         }
         else _wp.gameObject.SetActive(false);
 
@@ -845,7 +846,6 @@ public static class FullMap
             var (rt, img) = _pins[pi++];
             var vis = Project(w, out var a);
             rt.gameObject.SetActive(vis);
-            rt.pivot = new Vector2(0.5f, 0.05f);
             rt.anchoredPosition = a;
             rt.localScale = Vector3.one * (Legend.Lit(key) ? grow : 1);
             img.color = Waypoints.ColorOf(id);

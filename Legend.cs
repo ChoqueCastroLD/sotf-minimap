@@ -390,7 +390,7 @@ public static class Legend
         var icon = iconRt.gameObject.AddComponent<CanvasGroup>();
         if (e.Mark != null) new MarkView(iconRt, 22).Show(e.Mark, Vector2.zero, 22);
         else if (e.Body) Gfx.PlayerArrow("Arrow", iconRt, 20, Waypoints.ColorOf(e.Player)).rt.gameObject.SetActive(true);
-        else Gfx.Img("Pin", iconRt, Gfx.Pin, e.Mine ? Waypoints.MineColor : Waypoints.ColorOf(e.Player), 17);
+        else Gfx.Img("Pin", iconRt, Gfx.Diamond, e.Mine ? Waypoints.MineColor : Waypoints.ColorOf(e.Player), 18);
         var slots = e.Place != null || e.Mine ? 4 : 3;
         var name = Label("Name", row, 17, 48, Width - 48 - slots * 28 - 62, TextAlignmentOptions.Left);
         name.text = e.Mark?.Name ?? e.Name;

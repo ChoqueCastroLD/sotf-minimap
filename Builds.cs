@@ -23,6 +23,8 @@ public static class Builds
     // The boxes of each chunk, for what stands over the player on the minimap.
     static readonly Dictionary<int, List<Bounds>> _boxes = new();
     static readonly HashSet<int> _dirty = new();
+    // Chunks where some pieces stand in fog and were left out: only these are drawn again when fog lifts.
+    static readonly HashSet<int> _fogged = new();
     static Il2CppSystem.Action<Structure> _created, _destroying, _moved;
     static Il2CppSystem.Action<Structure, ElementPlaceAnimation, bool> _edited;
     static bool _hooked;
@@ -68,6 +70,20 @@ public static class Builds
         _mesh.Clear();
         _boxes.Clear();
         _dirty.Clear();
+        _fogged.Clear();
+    }
+
+    // A fog cell was found: a chunk that left builds out for fog is drawn again (at most two chunks a frame, by Tick).
+    public static void FogDirty(float x, float z)
+    {
+        var key = Chunks.KeyAt(x, z);
+        if (_fogged.Contains(key)) _dirty.Add(key);
+    }
+
+    // The fog was reset, loaded or switched on or off: every chunk with builds is drawn again.
+    public static void FogDirtyAll()
+    {
+        foreach (var e in _all.Values) _dirty.Add(e.Key);
     }
 
     static void Add(Component s, bool screw)
@@ -148,6 +164,7 @@ public static class Builds
         _v.Clear(); _c.Clear(); _t.Clear();
         if (!_boxes.TryGetValue(key, out var boxes)) _boxes[key] = boxes = new List<Bounds>();
         boxes.Clear();
+        _fogged.Remove(key);
         var gone = new List<IntPtr>();
         foreach (var (ptr, e) in _all)
         {
@@ -159,7 +176,12 @@ public static class Builds
                 if (e.Screw) Screw(e.Obj);
                 else Logs(e.Obj.TryCast<Structure>());
                 Merge();
-                foreach (var (b, c) in _pieces) { if (Box(b, c)) boxes.Add(b); }
+                foreach (var (b, c) in _pieces)
+                {
+                    // Unexplored ground keeps its secrets: a piece in fog is left out until its cell is found.
+                    if (!Fog.SeenAt(b.center.x, b.center.z)) { _fogged.Add(key); continue; }
+                    if (Box(b, c)) boxes.Add(b);
+                }
             }
             catch (Exception x) { Core.Err(x); }
         }

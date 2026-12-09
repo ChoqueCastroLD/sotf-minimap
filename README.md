@@ -2,7 +2,7 @@
 
 A GTA 6 inspired minimap for Sons of the Forest. A wide low-poly 3D map sits in the bottom-left corner, turns with your view, and only comes up when it helps. Open the pause menu for a full-screen map of the whole island, with a list of everything on it, your own named markers and a waypoint to follow. The fog of war lifts as you explore, is saved with your world, and is shared with everyone in multiplayer.
 
-![The minimap in the bottom-left corner on a beach](screenshots/1-minimap.png)
+![The minimap in the bottom-left corner on a beach, a waypoint diamond 130 m ahead, the N on the frame and the vitals bars on the right](screenshots/1-minimap.png)
 
 Single player and multiplayer. Every player needs the mod. Requires [RedLoader](https://github.com/ToniMacaroni/RedLoader) 0.8.6.
 
@@ -13,12 +13,12 @@ The minimap is a small live 3D model of the ground around you, seen from above a
 - the terrain with its slopes, beaches, rock and snow;
 - the sea, lakes and rivers;
 - every standing tree, in its own shape and colour. Trees you cut down disappear from the map, and the trees right around you turn see-through so you always see yourself;
-- what you and your friends built, from log walls and floors to placed furniture;
+- what you and your friends built, from log walls and floors to placed furniture (only on ground you have explored);
 - the game's own GPS icons: caves, bunkers, vehicles, Kelvin and Virginia, and the places your GPS knows about;
-- your waypoint and its distance;
+- your waypoint, a small diamond with its distance;
 - other players' arrows and waypoints, and the team's markers. Far away ones ride the edge of the map.
 
-It zooms out as you go faster, so you can see further ahead when gliding or driving. The light follows the time of day: warm at dawn and dusk, cool and dim at night.
+A small **N** rides the frame line and goes round it as you turn. It zooms out as you go faster, so you can see further ahead when gliding or driving. The light follows the time of day: warm at dawn and dusk, cool and dim at night.
 
 ### When it shows
 
@@ -108,14 +108,14 @@ In the list and on the buttons, move with the stick and press **A**. Hints at th
 
 The game's round vitals gauge, and the GPS tracker's round map inside it, are replaced with a quieter set in the bottom-right corner:
 
-- three slim bars: **armour** (one plate per piece worn, fading as it wears), **health** (the healing still to come shows paler above it), and **stamina** (the part that vitality keeps out of reach is shaded from the top);
-- a column of round badges with the game's own icons: your **strength** level, then **water**, **food** and **rest**, each filling its ring. Food, water or rest gained above full turn the ring gold.
+- three slim bars: **armour** (one plate per piece worn, in that armour's own colour, fading as it wears), **health** (the healing still to come shows paler above it, and it flashes when you are hurt), and **stamina** (the part that vitality keeps out of reach is shaded from the top, and the part the cold takes away shows pale blue);
+- a column of round badges with the game's own icons: **strength** (the game's arm icon, with your level beside it and a ring that fills toward the next level), then **water**, **food** and **rest**, each filling its ring. When you are well fed or watered beyond full the ring turns gold, and well rested turns it purple, like the game's own buffs.
 
 When something runs low, its bar or badge pulses red. The health bar turns frosty when you are cold and greenish when you are sick. The bars hide with the rest of the game's HUD. Turn **Vitals bars** off in the settings to get the game's gauge back.
 
 ## Fog of war
 
-Ground you have not been near is dark: only a faint trace of its relief shows through. Walking uncovers about 80 m around you, and a high place such as a cliff, a tree or a glider shows much further. What you uncover is saved with the world.
+Ground you have not been near is dark: only a faint trace of its relief shows through. Walking uncovers about 80 m around you, and a high place such as a cliff, a tree or a glider shows much further. Buildings on ground you have not explored stay hidden too, on the minimap and on the full map, until you get there. What you uncover is saved with the world.
 
 ![The full map early on: only the ground around the player is explored](screenshots/4-fog.png)
 
@@ -133,6 +133,7 @@ In the mod settings menu:
 - **Show minimap:** the key, **N** by default.
 - **Map icons** and **Structures:** what the minimap shows (also on the full map's buttons).
 - **Vitals bars:** the new vitals in the bottom-right corner (off: the game's round gauge).
+- **Hide blueprint gather list:** on by default, hides the "Gather Sticks 1/24" list the game shows at the left of the screen while you place a blueprint. Turn it off to get the list back.
 
 ## Console commands
 

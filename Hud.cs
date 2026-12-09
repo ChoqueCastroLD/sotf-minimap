@@ -18,6 +18,7 @@ public static class Hud
 
     static GameObject _root;
     static RectTransform _win, _map, _arrow, _north, _wp, _bubble;
+    public static float NorthSize = 20, WpSize = 18;
     static CanvasGroup _group;
     static RawImage _img;
     static Image _back, _veil, _frame, _northImg, _northRing, _bubbleImg, _arrowInner;
@@ -90,10 +91,10 @@ public static class Hud
         _marksRoot.SetParent(back.transform, false);
         _marksRoot.anchorMin = _marksRoot.anchorMax = new Vector2(0.5f, 0.5f);
         _marksRoot.sizeDelta = Vector2.zero;
-        foreach (var i in Enumerable.Range(0, 4)) _pins.Add(Marker("Pin" + i, back.transform, Gfx.Pin, Color.white, 22));
-        _wp = Marker("Waypoint", back.transform, Gfx.Pin, Waypoints.MineColor, 28).rt;
-        _wp.pivot = new Vector2(0.5f, 0.05f);
-        _wpText = Gfx.Label("Distance", _wp, 19, new Vector2(0, 46));
+        // Waypoints are small diamonds centred on the spot (teammates' a touch smaller than ours).
+        foreach (var i in Enumerable.Range(0, 4)) _pins.Add(Marker("Pin" + i, back.transform, Gfx.Diamond, Color.white, WpSize - 2));
+        _wp = Marker("Waypoint", back.transform, Gfx.Diamond, Waypoints.MineColor, WpSize).rt;
+        _wpText = Gfx.Tag("Distance", _wp, 14);
         foreach (var i in Enumerable.Range(0, 7))
         {
             var (mrt, inner) = Gfx.PlayerArrow("Mate" + i, back.transform, 18, Color.white);
@@ -108,13 +109,14 @@ public static class Hud
         _frame = frame;
 
         // North: a badge riding the window's edge.
-        var n = Gfx.Img("North", rootRt, Gfx.Circle, new Color(0.08f, 0.09f, 0.1f, 0.95f), 30);
+        var n = Gfx.Img("North", rootRt, Gfx.Circle, new Color(0.08f, 0.09f, 0.1f, 0.95f), NorthSize);
         _north = n.rectTransform;
         _northImg = n;
-        _northRing = Gfx.Img("NorthRing", _north, Gfx.Ring, new Color(1, 1, 1, 0.35f), 30);
-        _northText = Gfx.Text("N", _north, 18, TextAlignmentOptions.Center);
+        _northRing = Gfx.Img("NorthRing", _north, Gfx.Ring, new Color(1, 1, 1, 0.35f), NorthSize);
+        _northText = Gfx.Text("N", _north, NorthSize * 0.58f, TextAlignmentOptions.Center);
         _northText.text = "N";
-        _northText.rectTransform.sizeDelta = new Vector2(30, 30);
+        _northText.fontStyle = FontStyles.Bold;
+        _northText.rectTransform.sizeDelta = new Vector2(NorthSize, NorthSize);
 
         // A small label for a newly found place.
         var bubble = Gfx.Img("Bubble", rootRt, Gfx.Rounded(10), new Color(0.07f, 0.08f, 0.09f, 0.85f), 10);
@@ -146,9 +148,10 @@ public static class Hud
         // A fine, half-clear rim: the window sits into the screen rather than on it.
         var e = Render.Edge;
         _frame.color = new Color(e.r, e.g, e.b, e.a * 0.45f);
-        _northImg.color = Render.Chrome;
-        _northRing.color = Render.Edge;
-        _northText.color = Render.Ink;
+        // North stays a black badge with a white N and rim, day and night: it reads on any map.
+        _northImg.color = new Color(0.04f, 0.045f, 0.05f, 0.96f);
+        _northRing.color = new Color(1, 1, 1, 0.9f);
+        _northText.color = Color.white;
         _bubbleImg.color = Render.Chrome;
         _bubbleText.color = Render.Ink;
     }
@@ -409,14 +412,16 @@ public static class Hud
         _arrow.anchoredPosition = me;
         _arrow.localEulerAngles = new Vector3(0, 0, -Mathf.DeltaAngle(yaw, LocalPlayer.Transform.eulerAngles.y));
 
-        // North just inside the frame, going round it as the view turns (kept off the rounded corners).
+        // North on the frame line, going round it as the view turns (kept off the rounded corners).
         var nd = Quaternion.Euler(0, -yaw, 0) * Vector3.forward;
         var ndir = new Vector2(nd.x, nd.z).normalized;
         _north.anchorMin = _north.anchorMax = new Vector2(0.5f, 0.5f);
         var nh = _win.rect.size * 0.5f;
-        var nat = Exit(Vector2.zero, ndir, nh - new Vector2(19, 19));
-        nat.x = Mathf.Clamp(nat.x, -nh.x + Corner, nh.x - Corner);
-        nat.y = Mathf.Clamp(nat.y, -nh.y + Corner, nh.y - Corner);
+        // (Centred on the frame line itself, half over the map and half outside, like a car's satnav.)
+        var nat = Exit(Vector2.zero, ndir, nh);
+        // (Slid along the edge it sits on, off the rounded corners; never pulled in off the line.)
+        if (Mathf.Abs(nat.x) >= nh.x - 0.5f) nat.y = Mathf.Clamp(nat.y, -nh.y + Corner, nh.y - Corner);
+        else nat.x = Mathf.Clamp(nat.x, -nh.x + Corner, nh.x - Corner);
         _north.anchoredPosition = nat;
 
         // The GPS's marks and the team's markers, inside the window (what is highlighted also rides the edge).
@@ -450,15 +455,16 @@ public static class Hud
             _wp.localScale = Vector3.one * (Legend.Lit("W:me") ? grow : 1);
             var w = Waypoints.Mine;
             var inside = Project(w, out var at);
-            _wp.anchoredPosition = inside ? at : Edge(me, w, p, yaw, 22);
-            _wpText.text = Gfx.Distance(new Vector2(w.x - p.x, w.z - p.z).magnitude);
-            // Keep the distance plate inside the window: over the pin, under it near the top, pulled in at the sides.
+            _wp.anchoredPosition = inside ? at : Edge(me, w, p, yaw, 14);
+            Gfx.Fit(_wpText, Gfx.Distance(new Vector2(w.x - p.x, w.z - p.z).magnitude));
+            // Keep the distance plate inside the window: over the diamond, under it near the top, pulled in at the sides.
             var plate = _wpText.transform.parent.GetComponent<RectTransform>();
             var half = _map.rect.size * 0.5f;
-            var lw = plate.sizeDelta.x * 0.5f + 8;
-            var lh = plate.sizeDelta.y * 0.5f + 6;
+            var lw = plate.sizeDelta.x * 0.5f + 6;
+            var lh = plate.sizeDelta.y * 0.5f + 4;
             var wp = _wp.anchoredPosition;
-            var spot = wp + new Vector2(0, wp.y + 46 > half.y - lh ? -40 : 46);
+            var gap = WpSize * 0.5f + 3 + plate.sizeDelta.y * 0.5f;
+            var spot = wp + new Vector2(0, wp.y + gap > half.y - lh ? -gap : gap);
             spot.x = Mathf.Clamp(spot.x, -half.x + lw, half.x - lw);
             spot.y = Mathf.Clamp(spot.y, -half.y + lh, half.y - lh);
             plate.anchoredPosition = spot - wp;
@@ -474,9 +480,8 @@ public static class Hud
             var (rt, img) = _pins[pi++];
             rt.gameObject.SetActive(true);
             rt.localScale = Vector3.one * (Legend.Lit("W:" + id) ? grow : 1);
-            rt.pivot = new Vector2(0.5f, 0.05f);
             img.color = Waypoints.ColorOf(id);
-            rt.anchoredPosition = Project(w, out var at) ? at : Edge(me, w, p, yaw, 20);
+            rt.anchoredPosition = Project(w, out var at) ? at : Edge(me, w, p, yaw, 14);
         }
         for (; pi < _pins.Count; pi++) _pins[pi].rt.gameObject.SetActive(false);
 
