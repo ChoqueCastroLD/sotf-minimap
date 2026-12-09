@@ -43,7 +43,8 @@ Open the pause menu and the map fills the whole screen above the menu buttons, n
 | Drag (left or middle button) | Move the map; let go while moving and it glides |
 | Wheel | Zoom in and out around the cursor (over the list, it scrolls the list) |
 | WASD or arrow keys | Move the map (hold Shift to go faster) |
-| Space | Back to where you are |
+| Q / E or - / + | Zoom out and in |
+| Space or C | Back to where you are |
 | Click | Place your waypoint |
 | Right drag | Orbit: turn and tilt the map |
 | Right click | Remove your waypoint |
