@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.2
+- The map follows the game's snow. When it snows or winter comes, the ground turns white down to the beach, forests and conifers show snow, broadleaf trees are bare and lakes are frozen over. When the snow melts, the map goes back to its colours.
+- Snow changes show on the map within about 10 seconds instead of 30.
+
 ## 1.4.1
 - No more short freezes right after loading a game: the map's tree list is now built a few milliseconds per frame instead of in chunks that could stall a frame for up to 0.2 s.
 

@@ -22,6 +22,7 @@ public static class World
         Sea = WaterUtilities.GetSeaLevel();
         Top = o.y + d.size.y;
         SnowLine = MeasureSnow() ?? o.y + 540;
+        Winter = IsWinter();
     }
 
     // Where the snow starts now: the game's own snow height (lower in winter), found by halving.
@@ -44,19 +45,30 @@ public static class World
         catch { return null; }
     }
 
-    // Checked now and then: when the snow line moved (the seasons), the map is painted again.
+    // Checked now and then: when the snow line moved (the seasons, a snowfall) or winter came or went, the map is
+    // painted again. Snow comes in over a minute or so, so it is checked every 10 s.
     static float _nextSnow;
+    public static bool Winter;
     public static void SnowTick()
     {
         if (Time.unscaledTime < _nextSnow) return;
-        _nextSnow = Time.unscaledTime + 30;
-        if (MeasureSnow() is not { } h || Mathf.Abs(h - SnowLine) < 12) return;
-        Core.Log($"snow line {SnowLine:F0} -> {h:F0}");
+        _nextSnow = Time.unscaledTime + 10;
+        var winter = IsWinter();
+        if (MeasureSnow() is not { } h) h = SnowLine;
+        if (winter == Winter && Mathf.Abs(h - SnowLine) < 12 && !(h <= Sea + 1 && SnowLine > Sea + 1)) return;
+        Core.Log($"snow line {SnowLine:F0} -> {h:F0} winter={winter}");
         SnowLine = h;
+        Winter = winter;
         Chunks.Clear();
         Island.Rebuild();
         Hud.Dirty();
         FullMap.Dirty();
+    }
+
+    static bool IsWinter()
+    {
+        try { return Sons.Atmosphere.SeasonsManager.ActiveSeason == Sons.Atmosphere.SeasonsManager.Season.Winter; }
+        catch { return false; }
     }
 
     static float _y0;
@@ -83,6 +95,12 @@ public static class World
     public static Color Sand = new(0.86f, 0.80f, 0.60f), GrassLow = new(0.50f, 0.66f, 0.35f), GrassHigh = new(0.42f, 0.55f, 0.33f);
     public static Color Forest = new(0.36f, 0.40f, 0.25f), Rock = new(0.58f, 0.56f, 0.53f), Snow = new(0.94f, 0.95f, 0.97f);
     public static Color Conifer = new(0.17f, 0.42f, 0.27f), Broadleaf = new(0.38f, 0.60f, 0.24f);
+    // Under snow: woods read as dark green-grey through the white, conifers keep snow on their branches, broadleaf trees
+    // are bare, and lakes are frozen over in winter.
+    public static Color SnowForest = new(0.52f, 0.60f, 0.56f), SnowConifer = new(0.42f, 0.55f, 0.50f), BareBroadleaf = new(0.62f, 0.60f, 0.58f);
+    public static Color Ice = new(0.74f, 0.84f, 0.92f);
+    public static Color LakeColour => Winter ? Ice : LakeWater;
+    public static Color TreeColour(bool cone, float y) => y > SnowLine ? (cone ? SnowConifer : BareBroadleaf) : cone ? Conifer : Broadleaf;
     public static Color Wood = new(0.86f, 0.64f, 0.40f), Built = new(0.92f, 0.82f, 0.64f), BuildEdge = new(0.20f, 0.14f, 0.09f);
     public static Color Veil = new(0.075f, 0.08f, 0.095f);
     public static float VeilAmount = 0.95f;
@@ -99,9 +117,15 @@ public static class World
 
     public static Color Ground(float h, Vector3 n, float trees)
     {
-        if (n.y < (h > SnowLine ? 0.66f : 0.72f)) return Rock;
-        if (h < Sea + 2.2f) return Sand;
-        if (h > SnowLine) return Mix(Rock, Snow, C01((h - SnowLine) / 12f) * C01((n.y - 0.66f) * 8));
+        var snowy = h > SnowLine;
+        if (n.y < (snowy ? 0.66f : 0.72f)) return Rock;
+        // Snow down to the shore covers the beach as well, all but the wet strip at the water.
+        if (h < Sea + 2.2f && !(snowy && h > Sea + 0.6f)) return Sand;
+        if (snowy)
+        {
+            var s = Mix(Rock, Snow, C01((h - SnowLine) / 12f) * C01((n.y - 0.66f) * 8));
+            return trees > 0 ? Mix(s, SnowForest, trees * 0.8f) : s;
+        }
         var c = Mix(GrassLow, GrassHigh, (h - Sea) / 300f);
         if (n.y < 0.82f) c = Mix(c, Rock, (0.82f - n.y) * 6);
         return Mix(c, Forest, trees);

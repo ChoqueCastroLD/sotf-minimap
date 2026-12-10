@@ -214,14 +214,14 @@ public static class Chunks
         {
             var lake = _wet[a] == 2 || _wet[b] == 2 || _wet[d] == 2;
             var depth = level - (_h[a] + _h[b] + _h[d]) / 3;
-            col = World.Lit(lake ? World.LakeWater : World.Mix(World.ShallowSea, World.DeepSea, depth / 10f), World.V(0, 1, 0), 0.05f);
+            col = World.Lit(lake ? World.LakeColour : World.Mix(World.ShallowSea, World.DeepSea, depth / 10f), World.V(0, 1, 0), 0.05f);
         }
         else col = World.Lit(World.Ground(mid.y, n, Trees.Wooded(mid.x, mid.z)), n, 0.5f);
         var s = _v.Count;
         _v.Add(pa); _v.Add(pb); _v.Add(pd);
         if (blend)
         {
-            var w = World.Lit(World.LakeWater, World.V(0, 1, 0), 0.05f);
+            var w = World.Lit(World.LakeColour, World.V(0, 1, 0), 0.05f);
             _c.Add(_wet[a] > 0 ? w : col); _c.Add(_wet[b] > 0 ? w : col); _c.Add(_wet[d] > 0 ? w : col);
         }
         else { _c.Add(col); _c.Add(col); _c.Add(col); }
@@ -284,7 +284,7 @@ public static class Chunks
         var y = p.y + h * from;
         // The fewest triangles that still read as a tree: a 4-sided pyramid (conifer), an 8-sided diamond (broadleaf).
         Ring(p, y, r * 1.1f, 0, 4);
-        var col = Vary(World.Conifer, p);
+        var col = Vary(World.TreeColour(true, p.y), p);
         for (var i = 0; i < 4; i++) Face(_ring[i], _ring[(i + 1) % 4], top, col, null, null, null, LeafAlpha);
     }
 
@@ -293,7 +293,7 @@ public static class Chunks
         var bottom = World.V(p.x, p.y + h * from, p.z);
         var top = World.V(p.x, p.y + h, p.z);
         Ring(p, (bottom.y + top.y) * 0.5f, r, 30, 4);
-        var col = Vary(World.Broadleaf, p);
+        var col = Vary(World.TreeColour(false, p.y), p);
         for (var i = 0; i < 4; i++)
         {
             Face(_ring[i], _ring[(i + 1) % 4], top, col, null, null, null, LeafAlpha);

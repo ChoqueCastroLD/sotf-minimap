@@ -10,7 +10,7 @@ Single player and multiplayer. Every player needs the mod. Requires [RedLoader](
 
 The minimap is a small live 3D model of the ground around you, seen from above and behind:
 
-- the terrain with its slopes, beaches, rock and snow;
+- the terrain with its slopes, beaches, rock and snow. The snow follows the game's: when it snows or winter comes, the map turns white down to the shore, the woods and conifers carry snow, broadleaf trees go bare and lakes freeze over;
 - the sea, lakes and rivers;
 - every standing tree, in its own shape and colour. Trees you cut down disappear from the map, and the trees right around you turn see-through so you always see yourself;
 - what you and your friends built, from log walls and floors to placed furniture (only on ground you have explored);

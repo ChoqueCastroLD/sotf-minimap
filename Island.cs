@@ -219,14 +219,14 @@ public static class Island
         {
             var lake = _wet[a] == 2 || _wet[b] == 2 || _wet[d] == 2;
             var depth = level - (_h[a] + _h[b] + _h[d]) / 3;
-            col = World.Lit(lake ? World.LakeWater : World.Mix(World.ShallowSea, World.DeepSea, depth / 10f), World.V(0, 1, 0), 0.05f);
+            col = World.Lit(lake ? World.LakeColour : World.Mix(World.ShallowSea, World.DeepSea, depth / 10f), World.V(0, 1, 0), 0.05f);
         }
         else col = World.Lit(World.Ground(mid.y, n, Trees.Wooded(mid.x, mid.z) * 1.15f), n, 0.55f);
         var s = v.Count;
         v.Add(pa); v.Add(pb); v.Add(pd);
         if (blend)
         {
-            var w = World.Lit(World.LakeWater, World.V(0, 1, 0), 0.05f);
+            var w = World.Lit(World.LakeColour, World.V(0, 1, 0), 0.05f);
             cl.Add(_wet[a] > 0 ? w : col); cl.Add(_wet[b] > 0 ? w : col); cl.Add(_wet[d] > 0 ? w : col);
         }
         else { cl.Add(col); cl.Add(col); cl.Add(col); }
