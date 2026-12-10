@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.4.1
+- No more short freezes right after loading a game: the map's tree list is now built a few milliseconds per frame instead of in chunks that could stall a frame for up to 0.2 s.
+
 ## 1.4.0
 - The N is smaller and rides the minimap's frame line, like a car's satnav. It is always a black badge with a white N, day and night.
 - The waypoint is now a small diamond with its distance in a tag beside it, instead of the big yellow pin. Teammates' waypoints are diamonds in their own colour.

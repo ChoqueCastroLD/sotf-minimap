@@ -61,6 +61,7 @@ public static class Trees
         KindIx = new int[n];
         _loc = new WorldObjectLocator[n];
         Density = new byte[Fog.W * Fog.H];
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         for (var i = 0; i < n; i++)
         {
             if (gen != _gen) yield break;
@@ -78,7 +79,7 @@ public static class Trees
                 if (fx >= 0 && fz >= 0 && fx < Fog.W && fz < Fog.H && Density[fz * Fog.W + fx] < 255) Density[fz * Fog.W + fx]++;
             }
             catch (Exception e) { Core.Err(e); KindIx[i] = -1; }
-            if (i % 5000 == 4999) yield return null;
+            if ((i & 255) == 255 && clock.ElapsedMilliseconds > 4) { yield return null; clock.Restart(); }
         }
         Ready = true;
         var probe = string.Join(" ", Enumerable.Range(0, 4).Select(k => k * (n / 4)).Where(k => k < n).Select(k => $"{Pos[k].y:F1}/{World.H(Pos[k].x, Pos[k].z):F1}"));
