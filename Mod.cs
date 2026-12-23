@@ -164,7 +164,7 @@ public static class Config
         BarsEntry.OnValueChanged.Subscribe((_, v) => Bars.On = v);
         BlueprintEntry = Category.CreateEntry("hide_blueprint_list", true, "Hide blueprint gather list", "Hide the list of items still to gather (\"Gather Sticks 1/24\") that the game shows at the left of the screen while a blueprint is placed.");
         BlueprintEntry.OnValueChanged.Subscribe((_, v) => BlueprintList.Hide = v);
-        MenusEntry = Category.CreateEntry("modern_menus", true, "Modern menus", "The title screen, its pages (single player, multiplayer, servers, saves, settings, mods) and the game's pop-ups in the Modern UI style. Takes effect after restarting the game.");
+        MenusEntry = Category.CreateEntry("modern_menus", true, "Modern menus", "The title screen, its pages (single player, multiplayer, servers, saves, settings, mods), the loading screen and the game's pop-ups in the Modern UI style. Takes effect after restarting the game.");
         PauseBarEntry = Category.CreateEntry("pause_bar", true, "Pause bar", "The pause menu as a bar across the top of the map (tabs, day and time, Q / E to switch). Off: the game's buttons at the bottom.");
         HiddenEntry = Category.CreateEntry("list_hidden", "", "Hidden", "", true, false, null);
         HiddenCatsEntry = Category.CreateEntry("list_hidden_groups", "", "Hidden groups", "", true, false, null);

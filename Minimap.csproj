@@ -148,6 +148,7 @@
       <Reference Include="Sons.Areas"><HintPath>$(GameDir)\_RedLoader\Game\Sons.Areas.dll</HintPath></Reference>
       <Reference Include="Sons.Animation.Mae"><HintPath>$(GameDir)\_RedLoader\Game\Sons.Animation.Mae.dll</HintPath></Reference>
       <Reference Include="Sons.Gameplay.GameSetup"><HintPath>$(GameDir)\_RedLoader\Game\Sons.Gameplay.GameSetup.dll</HintPath></Reference>
+      <Reference Include="Sons.Loading"><HintPath>$(GameDir)\_RedLoader\Game\Sons.Loading.dll</HintPath></Reference>
       <Reference Include="Sons.Gui.Multiplayer"><HintPath>$(GameDir)\_RedLoader\Game\Sons.Gui.Multiplayer.dll</HintPath></Reference>
       <Reference Include="Sons.Gui.Options"><HintPath>$(GameDir)\_RedLoader\Game\Sons.Gui.Options.dll</HintPath></Reference>
       <Reference Include="Sons.Save"><HintPath>$(GameDir)\_RedLoader\Game\Sons.Save.dll</HintPath></Reference>

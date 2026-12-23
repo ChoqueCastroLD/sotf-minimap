@@ -171,6 +171,21 @@ public static class UiHooks
         static void Postfix(Sons.Gui.Multiplayer.ServerInfoGuiItem __instance) => Core.Safe(() => Options.ServerButtons(__instance));
     }
 
+    // The loading screen's progress woke.
+    [HarmonyPatch(typeof(Sons.Gui.SceneLoadingIndicator), nameof(Sons.Gui.SceneLoadingIndicator.OnEnable))]
+    static class LoadingShown
+    {
+        static bool Prepare() => Config.Menus;
+        static void Postfix(Sons.Gui.SceneLoadingIndicator __instance) => Core.Safe(() => Loading.Seen(__instance));
+    }
+
+    [HarmonyPatch(typeof(Sons.Gui.SceneLoadingIndicator), nameof(Sons.Gui.SceneLoadingIndicator.UpdateProgress))]
+    static class LoadingMoved
+    {
+        static bool Prepare() => Config.Menus;
+        static void Postfix(Sons.Gui.SceneLoadingIndicator __instance) => Core.Safe(() => Loading.Seen(__instance));
+    }
+
     [HarmonyPatch(typeof(OptionsGuiManager), nameof(OptionsGuiManager.OnEnable))]
     static class OptionsOpened
     {

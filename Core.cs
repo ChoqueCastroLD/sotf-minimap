@@ -67,6 +67,7 @@ public static class Core
     static void Tick()
     {
         Title.Tick();
+        Loading.Tick();
         if (!InGame)
         {
             if (!LocalPlayer.IsInWorld || !LocalPlayer.Transform || !Terrain.activeTerrain) { _enterAt = -1; return; }

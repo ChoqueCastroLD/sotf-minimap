@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.0
+- New loading screen in the same style: black with a slow red glow, the logo small in the top-left corner, which save is loading (day and mode), the game's tip as a sentence, and a thin red progress line with the percentage along the bottom.
+- With the SotF Mods Launcher, its own loading screen covers the game as before.
+
 ## 2.0.0: Modern UI
 Modern Minimap is now **Modern UI**: the same minimap and pause map, plus new menus.
 - New title screen: a thin menu in the bottom-left corner, the logo smaller in the top-left, the build number and mod count in the bottom-right. Continue shows your last save's day, mode and age.

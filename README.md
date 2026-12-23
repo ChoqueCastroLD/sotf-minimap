@@ -15,6 +15,7 @@ The title screen and every page under it are redrawn in one style: black with a 
 - **Saves** (single player and multiplayer): each save with its picture, day, mode, when it was saved, story progress, kills and companions; the chosen one large on the right with time on the island, map explored, strength and how Kelvin and Virginia feel about you.
 - **Mods:** every mod with its version, author and description; its settings right in the card.
 - **Custom game**, **Host** (world name, players, friends only) and **Servers** (filters on the left, the server list on the right, Join on the row in hand).
+- **Loading screen:** the logo small in the top-left corner, the save's day and mode, the game's tip, and a thin red progress line with the percentage.
 - **Pop-ups:** join by address, quit, a full lobby, errors: a plain dark card with a white button for the answer.
 
 ![Settings: tabs, switches, button groups and the value list](screenshots/6-settings.png)
@@ -159,7 +160,7 @@ In the mod settings menu (**Modern UI**):
 - **Show minimap:** the key, **N** by default.
 - **Map icons** and **Structures:** what the minimap shows (also on the full map's buttons).
 - **Vitals bars:** the new vitals in the bottom-right corner (off: the game's round gauge).
-- **Modern menus:** the title screen, its pages and the pop-ups in the new style (takes effect after a restart).
+- **Modern menus:** the title screen, its pages, the loading screen and the pop-ups in the new style (takes effect after a restart).
 - **Pause bar:** the pause menu as a bar across the top of the map.
 - **Hide blueprint gather list:** on by default, hides the "Gather Sticks 1/24" list the game shows at the left of the screen while you place a blueprint. Turn it off to get the list back.
 
