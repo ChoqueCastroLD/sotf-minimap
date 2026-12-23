@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.0: Modern UI
+Modern Minimap is now **Modern UI**: the same minimap and pause map, plus new menus.
+- New title screen: a thin menu in the bottom-left corner, the logo smaller in the top-left, the build number and mod count in the bottom-right. Continue shows your last save's day, mode and age.
+- New full-screen pages in the same style: Settings (switches, button groups, steppers, the list of values, changed key bindings marked with a reset link), Load game for single player and multiplayer (save details: time on the island, map explored, story, kills, strength, companions), Mods (with each mod's settings in its card), Custom game, Host and the server browser.
+- The game's pop-ups (join by address, quit, errors) are a plain dark card with a clear answer button.
+- The pause menu is a bar across the top of the map: day and time, the pages as tabs (Q / E or the shoulder buttons), Quit, and Resume at the bottom. Map icons no longer show under it.
+- Settings show the right values when a tab opens (they could show a stale choice before).
+- New settings: Modern menus and Pause bar, both on.
+
 ## 1.4.2
 - The map follows the game's snow. When it snows or winter comes, the ground turns white down to the beach, forests and conifers show snow, broadleaf trees are bare and lakes are frozen over. When the snow melts, the map goes back to its colours.
 - Snow changes show on the map within about 10 seconds instead of 30.

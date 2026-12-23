@@ -125,6 +125,9 @@
       <Reference Include="UnityEngine.PhysicsModule">
         <HintPath>$(GameDir)\_RedLoader\Game\UnityEngine.PhysicsModule.dll</HintPath>
       </Reference>
+      <Reference Include="UnityEngine.TextRenderingModule">
+        <HintPath>$(GameDir)\_RedLoader\Game\UnityEngine.TextRenderingModule.dll</HintPath>
+      </Reference>
       <Reference Include="UnityEngine.UI">
         <HintPath>$(GameDir)\_RedLoader\Game\UnityEngine.UI.dll</HintPath>
       </Reference>
@@ -144,6 +147,9 @@
       <Reference Include="Sons.Ai.Vail"><HintPath>$(GameDir)\_RedLoader\Game\Sons.Ai.Vail.dll</HintPath></Reference>
       <Reference Include="Sons.Areas"><HintPath>$(GameDir)\_RedLoader\Game\Sons.Areas.dll</HintPath></Reference>
       <Reference Include="Sons.Animation.Mae"><HintPath>$(GameDir)\_RedLoader\Game\Sons.Animation.Mae.dll</HintPath></Reference>
+      <Reference Include="Sons.Gameplay.GameSetup"><HintPath>$(GameDir)\_RedLoader\Game\Sons.Gameplay.GameSetup.dll</HintPath></Reference>
+      <Reference Include="Sons.Gui.Multiplayer"><HintPath>$(GameDir)\_RedLoader\Game\Sons.Gui.Multiplayer.dll</HintPath></Reference>
+      <Reference Include="Sons.Gui.Options"><HintPath>$(GameDir)\_RedLoader\Game\Sons.Gui.Options.dll</HintPath></Reference>
       <Reference Include="Sons.Save"><HintPath>$(GameDir)\_RedLoader\Game\Sons.Save.dll</HintPath></Reference>
       <Reference Include="UnityEngine.AnimationModule"><HintPath>$(GameDir)\_RedLoader\Game\UnityEngine.AnimationModule.dll</HintPath></Reference>
       <Reference Include="Sons.Gameplay.StatusEffects"><HintPath>$(GameDir)\_RedLoader\Game\Sons.Gameplay.StatusEffects.dll</HintPath></Reference>

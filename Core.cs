@@ -26,7 +26,7 @@ public static class Core
         _h.PatchAll(typeof(Core).Assembly);
         Packets.Register(Net.Event);
         _upd = () => Safe(Tick);
-        _scene = s => { if (s != ESonsScene.Game) Leave(); };
+        _scene = s => { if (s != ESonsScene.Game) Leave(); if (s == ESonsScene.Title) Title.Enter(); else Title.Leave(); };
         _paused = _ => Safe(FullMap.Open);
         _resumed = _ => Safe(FullMap.Close);
         GlobalEvents.OnUpdate.Subscribe(_upd);
@@ -34,11 +34,14 @@ public static class Core
         SdkEvents.OnPauseMenuOpened.Subscribe(_paused);
         SdkEvents.OnPauseMenuClosed.Subscribe(_resumed);
         AppDomain.CurrentDomain.SetData("minimap.stop", (Action)Stop);
+        // The first title screen may already be up when the mod loads.
+        Title.Enter();
     }
 
     static void Stop()
     {
         Leave();
+        Title.Leave();
         GlobalEvents.OnUpdate.Unsubscribe(_upd);
         SdkEvents.OnSonsSceneInitialized.Unsubscribe(_scene);
         SdkEvents.OnPauseMenuOpened.Unsubscribe(_paused);
@@ -63,6 +66,7 @@ public static class Core
 
     static void Tick()
     {
+        Title.Tick();
         if (!InGame)
         {
             if (!LocalPlayer.IsInWorld || !LocalPlayer.Transform || !Terrain.activeTerrain) { _enterAt = -1; return; }

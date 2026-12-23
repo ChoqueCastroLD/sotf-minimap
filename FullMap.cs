@@ -17,7 +17,8 @@ public static class FullMap
 {
     public static float Pitch = 62, Fov = 30, MinRadius = 90, MaxRadius = 2400;
     // How high the pause menu's button strip reaches (a fraction of the screen height): the map's own controls sit above it.
-    public static float Strip = 0.16f;
+    // (The pause menu's bar is across the top now, PauseBar; only the resume hint is at the bottom.)
+    public static float Strip => Config.PauseBar ? 0.06f : 0.16f;
 
     static GameObject _root;
     static RectTransform _panel, _map, _arrow, _wp, _bar, _marksRoot;
@@ -92,6 +93,7 @@ public static class FullMap
         Island.FogDirtyAll();
         Legend.Poke();
         Core.Safe(PauseButton);
+        Core.Safe(PauseBar.Show);
     }
 
     public static void Close()
@@ -102,6 +104,7 @@ public static class FullMap
         _pressed = _dragging = false;
         _glide = default;
         if (_root) _root.SetActive(false);
+        PauseBar.Hide();
     }
 
     public static void Clear()
@@ -116,6 +119,7 @@ public static class FullMap
         _faces.Clear();
         Ui.Clear();
         Legend.Clear();
+        PauseBar.Clear();
     }
 
     // Back over the player (at once when the map opens, gliding there with Space).
@@ -170,7 +174,7 @@ public static class FullMap
 
         var n = Gfx.Img("North", _panel, Gfx.Circle, new Color(0.08f, 0.09f, 0.1f, 0.95f), 38);
         n.rectTransform.anchorMin = n.rectTransform.anchorMax = new Vector2(0.5f, 1);
-        n.rectTransform.anchoredPosition = new Vector2(0, -36);
+        n.rectTransform.anchoredPosition = new Vector2(0, -PauseBar.Room - 36);
         _northImg = n;
         _northRing = Gfx.Img("Ring", n.transform, Gfx.Ring, new Color(1, 1, 1, 0.35f), 38);
         var nt = Gfx.Text("N", n.transform, 21, TextAlignmentOptions.Center);
@@ -346,6 +350,7 @@ public static class FullMap
         Legend.Tick(_open && _root && _root.activeSelf);
         if (!_open || !_root) return;
         var hide = SubMenu();
+        PauseBar.Tick(hide);
         if (_root.activeSelf == hide) _root.SetActive(!hide);
         if (hide) return;
         Layout();
@@ -399,7 +404,7 @@ public static class FullMap
         var h = scr.y / scale;
         // Scale over the button strip, bottom right.
         var y = h * Strip + 18;
-        Legend.Layout(84, h * Strip + 24);
+        Legend.Layout(PauseBar.Room + 30, h * Strip + 24);
         _hints.rectTransform.anchoredPosition = new Vector2(0, h * Strip + 22);
         _bar.anchoredPosition = new Vector2(-30, y);
         _scale.rectTransform.anchoredPosition = new Vector2(_scale.rectTransform.anchoredPosition.x, y);
@@ -425,7 +430,7 @@ public static class FullMap
             Ui.Hover = hot;
             var list = !editor && Legend.Over(pos);
             // (Not over the menu's button strip, the list or a button.)
-            var over = !editor && hot == null && !list && RectTransformUtility.RectangleContainsScreenPoint(_map, pos, null) && pos.y > Screen.height * Strip;
+            var over = !editor && hot == null && !list && RectTransformUtility.RectangleContainsScreenPoint(_map, pos, null) && pos.y > Screen.height * Strip && pos.y < Screen.height - PauseBar.Room * Scale;
 
             // One step per wheel event (the value can stay set over frames without new input while paused).
             var wheel = mouse.scroll.ReadValue().y;
@@ -816,7 +821,8 @@ public static class FullMap
         if (c.w <= 0.01f) return false;
         var half = _map.rect.size * 0.5f;
         local = new Vector2(c.x / c.w * half.x, c.y / c.w * half.y);
-        return Mathf.Abs(local.x) <= half.x + 20 && Mathf.Abs(local.y) <= half.y + 20;
+        // (Nothing under the pause menu's bar across the top.)
+        return Mathf.Abs(local.x) <= half.x + 20 && local.y >= -half.y - 20 && local.y <= half.y - PauseBar.Room - 10;
     }
 
     static void Markers()

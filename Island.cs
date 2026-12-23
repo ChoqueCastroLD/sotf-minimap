@@ -60,8 +60,25 @@ public static class Island
                 yield return null;
             }
         Ready = true;
+        SaveLand();
         FullMap.Dirty();
         Hud.Dirty();
+    }
+
+    static byte[] _land;
+
+    // Written once (the island does not change), the first time a world is drawn.
+    static void SaveLand()
+    {
+        try
+        {
+            if (_land == null || File.Exists(SaveInfo.LandPath)) return;
+            using var w = new BinaryWriter(File.Create(SaveInfo.LandPath));
+            w.Write(Fog.BW);
+            w.Write(Fog.BH);
+            w.Write(_land);
+        }
+        catch (Exception e) { Core.Err(e); }
     }
 
     static readonly float[] _h = new float[(Q + 1) * (Q + 1)], _surf = new float[(Q + 1) * (Q + 1)];
@@ -85,6 +102,16 @@ public static class Island
                 else if (LakeAt(bx * Q + i, bz * Q + j, x, h, z, out var w)) { _wet[k] = 2; _surf[k] = w; }
             }
         Bridge(_wet, _surf, _h, Q + 1);
+        // Which cells are land (any corner above the sea), for the share of the island explored shown with a save.
+        if (_land == null || _land.Length != Fog.BW * Fog.BH * Fog.BlockBytes) _land = new byte[Fog.BW * Fog.BH * Fog.BlockBytes];
+        for (var j = 0; j < Q; j++)
+            for (var i = 0; i < Q; i++)
+            {
+                int a = j * (Q + 1) + i, d = a + Q + 1;
+                if (_wet[a] == 1 && _wet[a + 1] == 1 && _wet[d] == 1 && _wet[d + 1] == 1) continue;
+                var bit = j * Q + i;
+                _land[(bz * Fog.BW + bx) * Fog.BlockBytes + (bit >> 3)] |= (byte)(1 << (bit & 7));
+            }
         var v = new List<Vector3>(Q * Q * 6);
         var c = new List<Color32>(Q * Q * 6);
         var t = new List<int>(Q * Q * 6);

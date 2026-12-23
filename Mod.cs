@@ -133,18 +133,20 @@ public static class Config
     public static ConfigEntry<string> ModeEntry;
     public static ConfigEntry<bool> FogEntry;
     public static ConfigEntry<float> SizeEntry;
-    public static ConfigEntry<bool> IconsEntry, BuildsEntry, BarsEntry, BlueprintEntry;
+    public static ConfigEntry<bool> IconsEntry, BuildsEntry, BarsEntry, BlueprintEntry, MenusEntry, PauseBarEntry;
     // The pause map list's state (not in the settings menu).
     public static ConfigEntry<string> HiddenEntry, HiddenCatsEntry, ClosedEntry, LitEntry;
     public static KeybindConfigEntry Key;
     static readonly string[] Modes = { "When useful", "Always", "Off" };
 
     public static bool Off => ModeEntry?.Value == "Off";
+    public static bool Menus => MenusEntry == null || MenusEntry.Value;
+    public static bool PauseBar => PauseBarEntry == null || PauseBarEntry.Value;
     public static bool Always => ModeEntry?.Value == "Always";
 
     public static void Init()
     {
-        Category = ConfigSystem.CreateFileCategory("Minimap", "Minimap", "Minimap.cfg");
+        Category = ConfigSystem.CreateFileCategory("Minimap", "Modern UI", "Minimap.cfg");
         ModeEntry = Category.CreateEntry("mode", "When useful", "Minimap", "When useful: shows while you move fast, follow a waypoint or find new ground, and when you press the key. Always: stays on screen. Off: no minimap or pause map.");
         ModeEntry.SetOptions(new[] { "When useful", "Always", "Off" });
         SizeEntry = Category.CreateEntry("size", 290f, "Size", "Size of the minimap.");
@@ -162,6 +164,8 @@ public static class Config
         BarsEntry.OnValueChanged.Subscribe((_, v) => Bars.On = v);
         BlueprintEntry = Category.CreateEntry("hide_blueprint_list", true, "Hide blueprint gather list", "Hide the list of items still to gather (\"Gather Sticks 1/24\") that the game shows at the left of the screen while a blueprint is placed.");
         BlueprintEntry.OnValueChanged.Subscribe((_, v) => BlueprintList.Hide = v);
+        MenusEntry = Category.CreateEntry("modern_menus", true, "Modern menus", "The title screen, its pages (single player, multiplayer, servers, saves, settings, mods) and the game's pop-ups in the Modern UI style. Takes effect after restarting the game.");
+        PauseBarEntry = Category.CreateEntry("pause_bar", true, "Pause bar", "The pause menu as a bar across the top of the map (tabs, day and time, Q / E to switch). Off: the game's buttons at the bottom.");
         HiddenEntry = Category.CreateEntry("list_hidden", "", "Hidden", "", true, false, null);
         HiddenCatsEntry = Category.CreateEntry("list_hidden_groups", "", "Hidden groups", "", true, false, null);
         ClosedEntry = Category.CreateEntry("list_folded", "", "Folded groups", "", true, false, null);

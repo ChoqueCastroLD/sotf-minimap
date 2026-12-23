@@ -1,10 +1,35 @@
-# Modern Minimap
+# Modern UI
 
-A GTA 6 inspired minimap for Sons of the Forest. A wide low-poly 3D map sits in the bottom-left corner, turns with your view, and only comes up when it helps. Open the pause menu for a full-screen map of the whole island, with a list of everything on it, your own named markers and a waypoint to follow. The fog of war lifts as you explore, is saved with your world, and is shared with everyone in multiplayer.
+A modern look for Sons of the Forest, formerly **Modern Minimap**. A clean title screen and menus, a pause menu bar over a full-screen 3D map of the island, and a GTA 6 inspired minimap that only comes up when it helps. The game's own buttons, lists and settings still do the work underneath, so everything keeps working with the keyboard, the mouse and a gamepad.
 
-![The minimap in the bottom-left corner on a beach, a waypoint diamond 130 m ahead, the N on the frame and the vitals bars on the right](screenshots/1-minimap.png)
+![The title screen: the logo top left, a thin menu bottom left, the build and mod count bottom right](screenshots/5-title.png)
 
-Single player and multiplayer. Every player needs the mod. Requires [RedLoader](https://github.com/ToniMacaroni/RedLoader) 0.8.6.
+Single player and multiplayer. Every player needs the mod for the shared map; the menus are your own. Requires [RedLoader](https://github.com/ToniMacaroni/RedLoader) 0.8.6.
+
+## Menus
+
+The title screen and every page under it are redrawn in one style: black with a slow red glow, thin type, rows that light up under the mouse or the gamepad, and the description of the row in hand on the right.
+
+- **Title screen:** the logo smaller in the top-left corner, the menu as a thin list in the bottom-left, the build number and how many mods are loaded in the bottom-right corner. **Continue** shows the day, mode and age of your last save. The camera leans a little toward the mouse.
+- **Settings:** full screen instead of the torn window. Tabs at the top; two choices become a switch, three become a button group, longer lists a stepper with the values listed on the right. Changed key bindings get a red edge and a **Reset** link.
+- **Saves** (single player and multiplayer): each save with its picture, day, mode, when it was saved, story progress, kills and companions; the chosen one large on the right with time on the island, map explored, strength and how Kelvin and Virginia feel about you.
+- **Mods:** every mod with its version, author and description; its settings right in the card.
+- **Custom game**, **Host** (world name, players, friends only) and **Servers** (filters on the left, the server list on the right, Join on the row in hand).
+- **Pop-ups:** join by address, quit, a full lobby, errors: a plain dark card with a white button for the answer.
+
+![Settings: tabs, switches, button groups and the value list](screenshots/6-settings.png)
+
+![Load game: the save list and the chosen save in detail](screenshots/7-saves.png)
+
+![Mods: every mod in a card, the chosen one on the right](screenshots/8-mods.png)
+
+The pause menu's own settings page stays the game's. Turn **Modern menus** off in the settings to get the game's menus back (after a restart).
+
+## Pause menu
+
+The pause menu is a bar across the top of the full map: the day and the time on the left, the pages as tabs in the middle (**Map**, **Options**, **Players**, **Save**, **Mods**), **Quit** on the right and **Resume** at the bottom. **Q** / **E** or the shoulder buttons go through the tabs. Turn **Pause bar** off to get the game's buttons at the bottom.
+
+![The pause menu: the bar across the top and the whole island on the map](screenshots/9-pause-bar.png)
 
 ## The minimap
 
@@ -34,7 +59,7 @@ It hides in the inventory, in caves and whenever the game hides its HUD. While i
 
 ## The full map
 
-Open the pause menu and the map fills the whole screen above the menu buttons, north up, tilted a little so the hills show. Hold the right button and drag to turn and tilt it; click the **N** to go back to north up.
+Open the pause menu and the map fills the whole screen under the pause bar, north up, tilted a little so the hills show. Hold the right button and drag to turn and tilt it; click the **N** to go back to north up.
 
 ![The full map with the whole island explored, the list on the left and the buttons on the right](screenshots/2-full-map.png)
 
@@ -89,7 +114,7 @@ On the right side of the map:
 
 ### Gamepad
 
-The pause menu gets a **MAP** button next to **BACK**. Press it and the map takes the controls:
+Press **A** on the **Map** tab of the pause bar and the map takes the controls:
 
 | Button | What it does |
 |---|---|
@@ -126,7 +151,7 @@ What one player uncovers, everybody sees. A player who joins later gets the whol
 
 ## Settings
 
-In the mod settings menu:
+In the mod settings menu (**Modern UI**):
 
 - **Minimap:** *When useful* (default), *Always*, or *Off* (no minimap and no full map).
 - **Size:** how big the minimap is.
@@ -134,6 +159,8 @@ In the mod settings menu:
 - **Show minimap:** the key, **N** by default.
 - **Map icons** and **Structures:** what the minimap shows (also on the full map's buttons).
 - **Vitals bars:** the new vitals in the bottom-right corner (off: the game's round gauge).
+- **Modern menus:** the title screen, its pages and the pop-ups in the new style (takes effect after a restart).
+- **Pause bar:** the pause menu as a bar across the top of the map.
 - **Hide blueprint gather list:** on by default, hides the "Gather Sticks 1/24" list the game shows at the left of the screen while you place a blueprint. Turn it off to get the list back.
 
 ## Console commands

@@ -1,9 +1,9 @@
 {
   "id": "Minimap",
-  "name": "Modern Minimap",
+  "name": "Modern UI",
   "author": "sotf-mods.com",
-  "version": "1.4.2",
-  "description": "A GTA 6 inspired minimap: a low-poly 3D map in the bottom-left corner that appears when you need it, and a full-screen pause map with a list of everything on it, team markers, waypoints and fog of war, shared in multiplayer.",
+  "version": "2.0.0",
+  "description": "A modern look for Sons of the Forest: a clean title screen and menus (settings, saves, mods, multiplayer, servers, pop-ups), a pause menu bar over a full-screen 3D map, and a GTA 6 inspired minimap with waypoints, team markers and fog of war, shared in multiplayer.",
   "loaderVersion": "0.8.6",
   "type": "Mod",
   "url": "https://sotf-mods.com/"
