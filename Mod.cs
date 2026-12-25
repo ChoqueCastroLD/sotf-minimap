@@ -11,15 +11,23 @@ namespace Minimap;
 
 public class MinimapMod : SonsMod, ICustomSaveable<MapData>
 {
+    // Only on the official RedLoader (OfficialLoader.cs): on Modstoke the mod is not registered at all.
+    protected override void OnPreSupportModule() => OfficialLoader.Check("Modern UI");
+
     public string Name => "Minimap";
     public bool IncludeInPlayerSave => false;
     public MapData Save() => Store.Save();
     public void Load(MapData data) => Store.Load(data);
 
-    protected override void OnInitializeMod() => Config.Init();
+    protected override void OnInitializeMod()
+    {
+        if (OfficialLoader.Missing) return;
+        Config.Init();
+    }
 
     protected override void OnSdkInitialized()
     {
+        if (OfficialLoader.Missing) return;
         SettingsRegistry.CreateSettings(this, null, typeof(Config));
         Config.Key.Notify(() => Core.Safe(Hud.Tap));
         SonsSaveTools.Register(this);
@@ -140,7 +148,9 @@ public static class Config
     static readonly string[] Modes = { "When useful", "Always", "Off" };
 
     public static bool Off => ModeEntry?.Value == "Off";
-    public static bool Menus => MenusEntry == null || MenusEntry.Value;
+    // Set when a menu hook couldn't be applied (Core.Patch): the game's own menus until the next start.
+    public static bool MenusBroken;
+    public static bool Menus => !MenusBroken && (MenusEntry == null || MenusEntry.Value);
     public static bool PauseBar => PauseBarEntry == null || PauseBarEntry.Value;
     public static bool Always => ModeEntry?.Value == "Always";
 

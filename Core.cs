@@ -23,7 +23,7 @@ public static class Core
     {
         if (AppDomain.CurrentDomain.GetData("minimap.stop") is Action old) try { old(); } catch (Exception e) { RLog.Error(e); }
         _h = new HarmonyLib.Harmony("minimap");
-        _h.PatchAll(typeof(Core).Assembly);
+        Patch();
         Packets.Register(Net.Event);
         _upd = () => Safe(Tick);
         _scene = s => { if (s != ESonsScene.Game) Leave(); if (s == ESonsScene.Title) Title.Enter(); else Title.Leave(); };
@@ -36,6 +36,35 @@ public static class Core
         AppDomain.CurrentDomain.SetData("minimap.stop", (Action)Stop);
         // The first title screen may already be up when the mod loads.
         Title.Enter();
+    }
+
+    // Each hook class on its own, so one that no longer fits the game doesn't stop the others (PatchAll gives up at the
+    // first). If a menu hook fails, the game keeps its own menus this session: a restyled title screen missing some of
+    // its hooks has no buttons.
+    static void Patch()
+    {
+        if (PatchEach() || !Config.Menus) return;
+        Config.MenusBroken = true;
+        Log("a menu hook failed (error above): the game's own menus this session");
+        _h.UnpatchSelf();
+        PatchEach();
+    }
+
+    // False when one of the menu hooks failed.
+    static bool PatchEach()
+    {
+        var menus = true;
+        // (Like PatchAll: types that fail to load are left out instead of stopping everything.)
+        foreach (var t in HarmonyLib.AccessTools.GetTypesFromAssembly(typeof(Core).Assembly))
+        {
+            try { _h.CreateClassProcessor(t).Patch(); }
+            catch (Exception e)
+            {
+                Err(e);
+                if (t.DeclaringType == typeof(UiHooks)) menus = false;
+            }
+        }
+        return menus;
     }
 
     static void Stop()

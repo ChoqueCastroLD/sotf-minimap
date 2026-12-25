@@ -109,7 +109,7 @@ public static class UiHooks
     }
 
     // A mod's settings opened and closed over the mod list.
-    [HarmonyPatch(typeof(SonsGameManager.ModSettingsUi), nameof(SonsGameManager.ModSettingsUi.Open))]
+    [HarmonyPatch(typeof(SonsGameManager.ModSettingsUi), nameof(SonsGameManager.ModSettingsUi.Open), typeof(string))]
     static class ModSettingsOpened
     {
         static bool Prepare() => Config.Menus;
@@ -117,7 +117,8 @@ public static class UiHooks
         static void Postfix(string id) => Core.Safe(() => Options.ModSettingsOpened(id));
     }
 
-    [HarmonyPatch(typeof(SonsGameManager.ModSettingsUi), nameof(SonsGameManager.ModSettingsUi.Close))]
+    // (The one without arguments: other copies of SonsSdk have a second Close, which made a bare name ambiguous.)
+    [HarmonyPatch(typeof(SonsGameManager.ModSettingsUi), nameof(SonsGameManager.ModSettingsUi.Close), new Type[0])]
     static class ModSettingsClosed
     {
         static bool Prepare() => Config.Menus;

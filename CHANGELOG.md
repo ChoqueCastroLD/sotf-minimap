@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.2
+- Fixed: on the Modstoke loader the title screen showed no buttons. Modern UI doesn't support Modstoke: it now stays off there and says so in the log: "This mod requires official RedLoader, you can install it using the SOTF Mods Launcher at https://sotf-mods.com/launcher". Nothing changes on RedLoader.
+- If a game update ever breaks one of the menu hooks, you get the game's own menus instead of a title screen without buttons, and the minimap keeps working.
+
 ## 2.2.1
 - Fixed: a page of the title screen you had already opened (host, load game, custom game, mods, servers) threw an error and wasn't brought up to date when you came back to it from another one.
 
