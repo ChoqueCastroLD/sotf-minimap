@@ -11,7 +11,7 @@ namespace Minimap;
 // highlighted and folded is kept between games.
 public static class Legend
 {
-    public static readonly string[] Cats = { "Players", "Companions", "Places", "Caves", "Bunkers", "Vehicles", "Other", "Waypoints" };
+    public static readonly string[] Cats = { "Players", "Companions", "Areas", "Places", "Caves", "Bunkers", "Vehicles", "Other", "Waypoints" };
 
     static readonly HashSet<string> _hidden = new(), _hiddenCats = new(), _closed = new(), _lit = new();
     public static bool AnyLit;
@@ -109,6 +109,7 @@ public static class Legend
             m.Key = key;
             _entries.Add(new Entry { Key = key, Cat = m.Cat, Name = m.Name, Mark = m });
         }
+        foreach (var m in Zones.Pins) _entries.Add(new Entry { Key = m.Key, Cat = m.Cat, Name = m.Name, Mark = m });
         if (Waypoints.Has) _entries.Add(new Entry { Key = "W:me", Cat = "Waypoints", Name = "Your waypoint", Mine = true });
         foreach (var (id, _) in Waypoints.Others)
             _entries.Add(new Entry { Key = "W:" + id, Cat = "Waypoints", Name = NameOf(null, id) + "'s waypoint", Player = id });

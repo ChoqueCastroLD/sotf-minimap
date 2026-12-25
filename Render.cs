@@ -127,8 +127,9 @@ public static class Render
     static readonly Matrix4x4 Lowered = Matrix4x4.Translate(new Vector3(0, -2.5f, 0));
 
     // One frame of the map: the island underneath, the near chunks, builds and the overlay (route), all from one view.
-    // `xray`: the ground around the player, laid over what covers them; `builds`: false hides what players built.
-    public static void Draw(RenderTexture rt, Matrix4x4 view, Matrix4x4 proj, bool near, Mesh overlay, Mesh xray = null, bool builds = true)
+    // `xray`: the ground around the player, laid over what covers them; `builds`: false hides what players built;
+    // `zones`: the areas other mods marked out.
+    public static void Draw(RenderTexture rt, Matrix4x4 view, Matrix4x4 proj, bool near, Mesh overlay, Mesh xray = null, bool builds = true, Mesh zones = null)
     {
         if (!Ready() || !rt) return;
         _sw.Restart();
@@ -166,6 +167,7 @@ public static class Render
         else if (builds)
             foreach (var b in Builds.Meshes)
                 if (b) cb.DrawMesh(b, Matrix4x4.identity, _solid, 0, 0);
+        if (zones && zones.vertexCount > 0) cb.DrawMesh(zones, Matrix4x4.identity, _overlay, 0, 0);
         if (xray && xray.vertexCount > 0) cb.DrawMesh(xray, Matrix4x4.identity, _xray, 0, 0);
         if (overlay && overlay.vertexCount > 0) cb.DrawMesh(overlay, Matrix4x4.identity, _overlay, 0, 0);
         cb.SetViewProjectionMatrices(Matrix4x4.identity, Matrix4x4.identity);
@@ -188,6 +190,7 @@ public static class Render
         if (_fix) Object.Destroy(_fix);
         if (_full) Object.Destroy(_full);
         if (Xray.Mesh) Object.Destroy(Xray.Mesh);
+        Zones.Dispose();
     }
 }
 

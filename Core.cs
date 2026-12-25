@@ -119,6 +119,7 @@ public static class Core
         Waypoints.Clear();
         Marks.Clear();
         Places.Clear();
+        Zones.Clear();
         Legend.Forget();
     }
 

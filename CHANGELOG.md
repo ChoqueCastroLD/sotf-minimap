@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.0
+- Other mods can show their own areas on the minimap and the full map: a coloured border with a light tint, an icon in the middle and a name. **Captives 2.0** uses it for your colonies.
+- Areas are a new group in the full map's list, so you can hide, highlight or target them like everything else.
+- Fixed: the first time you paused in a game, the names of the pause menu's pages lay on top of each other.
+
 ## 2.1.0
 - New loading screen in the same style: black with a slow red glow, the logo small in the top-left corner, which save is loading (day and mode), the game's tip as a sentence, and a thin red progress line with the percentage along the bottom.
 - With the SotF Mods Launcher, its own loading screen covers the game as before.

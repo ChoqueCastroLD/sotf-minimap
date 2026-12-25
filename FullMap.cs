@@ -776,7 +776,7 @@ public static class FullMap
         Camera();
         var near = _radius <= DetailRadius;
         if (near) Chunks.Want(_center.x, _center.y, _radius * 1.15f * Mathf.Sqrt(_aspect * _aspect + 1));
-        Render.Draw(rt, _view, _proj, near, null);
+        Render.Draw(rt, _view, _proj, near, null, zones: Zones.Get(1, _radius * 2 / Mathf.Max(1, _map.rect.height)));
 
         // Scale bar: the roundest distance between 70 and 170 UI units long.
         var perUnit = _radius * 2 / Mathf.Max(1, _map.rect.height);
@@ -859,8 +859,8 @@ public static class FullMap
         for (; pi < _pins.Count; pi++) _pins[pi].rt.gameObject.SetActive(false);
 
         var mk = 0;
-        for (var li = 0; li < 2; li++)
-            foreach (var m in li == 0 ? Marks.All : Places.Pins)
+        for (var li = 0; li < 3; li++)
+            foreach (var m in li == 0 ? Zones.Pins : li == 1 ? Marks.All : Places.Pins)
             {
                 if (!m.Alive || !Legend.Shows(m)) continue;
                 var w = m.Where;
@@ -873,6 +873,7 @@ public static class FullMap
                 v.Look(m.Key);
             }
         for (; mk < _marks.Count; mk++) _marks[mk].Hide();
+        Zones.Label(1, _marksRoot, Project, 18, 24, true, a => Legend.Covers(_map.TransformPoint(a), 14));
 
         var mi = 0;
         if (Core.Online && PlayerTracker.Instance)

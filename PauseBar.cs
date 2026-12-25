@@ -36,6 +36,8 @@ public static class PauseBar
     static readonly List<Tab> Tabs = new();
     static Tab _quit, _back;
     static float _markX, _markW;
+    // Just opened: a text can't tell how wide it is before it has been on the screen once.
+    static bool _fresh;
     static TMP_FontAsset _bold, _regular;
 
     static TMP_FontAsset Font(string name)
@@ -58,6 +60,7 @@ public static class PauseBar
         _menu = pm.Pointer;
         Refresh();
         _bar.gameObject.SetActive(true);
+        _fresh = true;
     }
 
     public static void Hide()
@@ -250,6 +253,11 @@ public static class PauseBar
         var up = pm && PauseMenu.IsActive && pm.Pointer == _menu && !sub;
         if (_bar.gameObject.activeSelf != up) _bar.gameObject.SetActive(up);
         if (!up) return;
+        if (_fresh && _bar.gameObject.activeInHierarchy)
+        {
+            _fresh = false;
+            Refresh();
+        }
         var shown = Tabs.Where(t => t.T.gameObject.activeSelf).ToList();
         if (shown.Count == 0) return;
 

@@ -17,11 +17,11 @@ public static class Hud
     public static float Pitch = 52, Fov = 30, NearRadius = 75, FastRadius = 260, Ahead = 0.3f, Inset = 5;
 
     static GameObject _root;
-    static RectTransform _win, _map, _arrow, _north, _wp, _bubble;
+    static RectTransform _win, _map, _arrow, _north, _wp;
     public static float NorthSize = 20, WpSize = 18;
     static CanvasGroup _group;
     static RawImage _img;
-    static Image _back, _veil, _frame, _northImg, _northRing, _bubbleImg, _arrowInner;
+    static Image _back, _veil, _frame, _northImg, _northRing, _arrowInner;
     static RectTransform _marksRoot;
     static readonly List<MarkView> _marks = new();
     static readonly List<Image> _mateInner = new();
@@ -30,7 +30,7 @@ public static class Hud
     // What stands over the player is seen through: XrayAlpha at most, fading in and out quickly.
     public static float XrayAlpha = 0.7f, XraySpeed = 7f;
     static float _xray, _xrayGoal;
-    static TextMeshProUGUI _wpText, _northText, _bubbleText;
+    static TextMeshProUGUI _wpText, _northText;
     static RenderTexture _rt;
     static readonly List<(RectTransform rt, Image img)> _mates = new(), _pins = new();
     static readonly List<Transform> _players = new();
@@ -118,18 +118,6 @@ public static class Hud
         _northText.fontStyle = FontStyles.Bold;
         _northText.rectTransform.sizeDelta = new Vector2(NorthSize, NorthSize);
 
-        // A small label for a newly found place.
-        var bubble = Gfx.Img("Bubble", rootRt, Gfx.Rounded(10), new Color(0.07f, 0.08f, 0.09f, 0.85f), 10);
-        bubble.type = Image.Type.Sliced;
-        _bubbleImg = bubble;
-        _bubble = bubble.rectTransform;
-        _bubble.anchorMin = _bubble.anchorMax = new Vector2(0.5f, 1);
-        _bubble.pivot = new Vector2(0.5f, 0);
-        _bubble.anchoredPosition = new Vector2(0, 10);
-        _bubbleText = Gfx.Text("Text", _bubble, 18, TextAlignmentOptions.Center);
-        Stretch(_bubbleText.rectTransform, 0);
-        _bubble.gameObject.SetActive(false);
-
         Alpha = 0;
         _group.alpha = 0;
         _radius = NearRadius;
@@ -152,8 +140,6 @@ public static class Hud
         _northImg.color = new Color(0.04f, 0.045f, 0.05f, 0.96f);
         _northRing.color = new Color(1, 1, 1, 0.9f);
         _northText.color = Color.white;
-        _bubbleImg.color = Render.Chrome;
-        _bubbleText.color = Render.Ink;
     }
 
     static (RectTransform rt, Image img) Marker(string name, Transform parent, Sprite s, Color c, float size)
@@ -296,7 +282,6 @@ public static class Hud
             Draw(p, yaw);
         }
         Markers(p, yaw);
-        Late();
     }
 
     static void Draw(Vector3 p, float yaw)
@@ -317,7 +302,7 @@ public static class Hud
         Island.Repaint(1);
         _xrayGoal = Covered(p) ? 1 : 0;
         var xray = Xray.Get(p, Mathf.Clamp(_radius * 0.075f, 4, 16), Ease(_xray) * XrayAlpha);
-        Render.Draw(rt, _view, _proj, true, Waypoints.ShowRoute ? Waypoints.Route(Mathf.Clamp(_radius * 0.035f, 2.5f, 14)) : null, xray, !HideBuilds);
+        Render.Draw(rt, _view, _proj, true, Waypoints.ShowRoute ? Waypoints.Route(Mathf.Clamp(_radius * 0.035f, 2.5f, 14)) : null, xray, !HideBuilds, Zones.Get(0, _radius * 2 / Mathf.Max(1, _map.rect.height)));
     }
 
     // Does a tree or something built stand between the view and the player's arrow?
@@ -428,8 +413,8 @@ public static class Hud
         var mk = 0;
         var grow = 1.25f + Legend.Pulse * 0.1f;
         if (!HideIcons)
-            for (var li = 0; li < 2; li++)
-                foreach (var m in li == 0 ? Marks.All : Places.Pins)
+            for (var li = 0; li < 3; li++)
+                foreach (var m in li == 0 ? Zones.Pins : li == 1 ? Marks.All : Places.Pins)
                 {
                     if (!m.Alive || !Legend.Shows(m)) continue;
                     var at = m.Where;
@@ -447,6 +432,7 @@ public static class Hud
                     v.Look(m.Key);
                 }
         for (; mk < _marks.Count; mk++) _marks[mk].Hide();
+        Zones.Label(0, _marksRoot, Project, 14, 19, !HideIcons);
 
         // Our waypoint, with the distance.
         if (Waypoints.Has && Legend.Shows("W:me", "Waypoints"))
@@ -520,24 +506,6 @@ public static class Hud
             _players.Add(pl.transform);
             _playerIds.Add(id);
         }
-    }
-
-    // A place's name, shown over the map for a few seconds.
-    static float _bubbleUntil;
-
-    public static void Say(string text)
-    {
-        if (!_bubble) return;
-        _bubbleText.text = text;
-        _bubble.sizeDelta = new Vector2(_bubbleText.preferredWidth + 28, 30);
-        _bubble.gameObject.SetActive(true);
-        _bubbleUntil = Time.unscaledTime + 5;
-        _holdUntil = Mathf.Max(_holdUntil, Time.unscaledTime + 5);
-    }
-
-    public static void Late()
-    {
-        if (_bubble && _bubble.gameObject.activeSelf && Time.unscaledTime > _bubbleUntil) _bubble.gameObject.SetActive(false);
     }
 
     public static string StatsLine() => $"alpha={Alpha:F2} want={_want} reason={Reason} speed={_speed:F1} radius={_radius:F0} pinned={_pinned} chunks={Chunks.Count} visible={Chunks.Visible.Count} build={Chunks.BuildMs:F2}/{Chunks.MaxBuildMs:F2}ms (ground {Chunks.GroundMs:F2} trees {Chunks.TreeMs:F2}) treeVerts={Chunks.TreeVerts} render n={Render.Count} avg={(Render.Count > 0 ? Render.SumMs / Render.Count : 0):F3} max={Render.MaxMs:F3} builds={Builds.Count} net sent={Net.Sent} got={Net.Got} learnt={Net.Learnt} others={Waypoints.Others.Count}";

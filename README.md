@@ -42,7 +42,8 @@ The minimap is a small live 3D model of the ground around you, seen from above a
 - what you and your friends built, from log walls and floors to placed furniture (only on ground you have explored);
 - the game's own GPS icons: caves, bunkers, vehicles, Kelvin and Virginia, and the places your GPS knows about;
 - your waypoint, a small diamond with its distance;
-- other players' arrows and waypoints, and the team's markers. Far away ones ride the edge of the map.
+- other players' arrows and waypoints, and the team's markers. Far away ones ride the edge of the map;
+- areas from other mods, such as your colonies with Captives 2.0: a coloured border, an icon and a name.
 
 A small **N** rides the frame line and goes round it as you turn. It zooms out as you go faster, so you can see further ahead when gliding or driving. The light follows the time of day: warm at dawn and dusk, cool and dim at night.
 
@@ -80,7 +81,7 @@ A scale bar in the corner shows the distance at the current zoom.
 
 ### The list
 
-Down the left side, everything on the map is listed by group: **Players** (when you play online), **Companions**, **Places**, **Caves**, **Bunkers**, **Vehicles**, **Other**, and **Waypoints** last. Caves go by the game's own letters (Cave A to G, Snow cave A to C), with west/east or north/south when one cave has two entrances. Each line shows how far away it is. Click a name to look at it on the map.
+Down the left side, everything on the map is listed by group: **Players** (when you play online), **Companions**, **Areas** (from other mods), **Places**, **Caves**, **Bunkers**, **Vehicles**, **Other**, and **Waypoints** last. Caves go by the game's own letters (Cave A to G, Snow cave A to C), with west/east or north/south when one cave has two entrances. Each line shows how far away it is. Click a name to look at it on the map.
 
 Each line and each group has three buttons:
 
@@ -89,6 +90,8 @@ Each line and each group has three buttons:
 - **target**: set your waypoint on it. For a moving target such as Kelvin or a friend, the waypoint follows it. On a group, it targets the nearest one.
 
 Click a group's name to fold it. The list scrolls with the wheel. What you hide, fold and highlight is remembered.
+
+![A colony of Captives 2.0 on the full map, with its border, icon and name](screenshots/12-areas.jpg)
 
 ### Markers
 
@@ -167,6 +170,19 @@ In the mod settings menu (**Modern UI**):
 ## Console commands
 
 For testing, in the game's debug console: `minimap_reveal` uncovers the whole island, `minimap_fog_reset` covers it again, `minimap_waypoint x z` places a waypoint, and `minimap_stats` prints timings.
+
+## For modders
+
+Your mod can put its own round areas on both maps. Modern UI doesn't have to be installed: look the class up by name.
+
+```csharp
+var api = HarmonyLib.AccessTools.TypeByName("Minimap.Api"); // null without Modern UI
+// key, name, x, z, radius in metres, colour. Call it again with the same key to change it.
+api?.GetMethod("Zone")?.Invoke(null, new object[] { "MyMod1", "Old Mill", -792f, 515f, 40f, Color.red });
+api?.GetMethod("Unzone")?.Invoke(null, new object[] { "MyMod1" });
+```
+
+An area is drawn only on the computer that asks for it, so in multiplayer call it for every player. All areas are cleared when you leave the world.
 
 ## Performance
 
