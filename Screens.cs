@@ -12,10 +12,10 @@ public static partial class Options
     static readonly Dictionary<IntPtr, (GameObject panel, Dictionary<FieldInfo, object> state)> Stashed = new();
     static FieldInfo[] _stateFields;
 
-    // Everything of these screens kept in this class, but the fonts and pictures shared by all and this itself.
+    // Everything of these screens kept in this class, but the fonts and pictures shared by all, fixed tables and this itself.
     static FieldInfo[] StateFields => _stateFields ??= typeof(Options)
         .GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)
-        .Where(f => !f.IsLiteral && f.Name is not (nameof(Stashed) or nameof(_stateFields) or nameof(_regular) or nameof(Modals)) && !typeof(Texture).IsAssignableFrom(f.FieldType) && !typeof(Color).IsAssignableFrom(f.FieldType))
+        .Where(f => !f.IsLiteral && !(f.IsInitOnly && f.FieldType.IsArray) && f.Name is not (nameof(Stashed) or nameof(_stateFields) or nameof(_regular) or nameof(Modals)) && !typeof(Texture).IsAssignableFrom(f.FieldType) && !typeof(Color).IsAssignableFrom(f.FieldType))
         .ToArray();
 
     // Before another screen is taken in hand: the one in hand is put aside. True when p was drawn before and is

@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.2.1
+- Fixed: a page of the title screen you had already opened (host, load game, custom game, mods, servers) threw an error and wasn't brought up to date when you came back to it from another one.
+
 ## 2.2.0
 - Other mods can show their own areas on the minimap and the full map: a coloured border with a light tint, an icon in the middle and a name. **Captives 2.0** uses it for your colonies.
 - Areas are a new group in the full map's list, so you can hide, highlight or target them like everything else.
